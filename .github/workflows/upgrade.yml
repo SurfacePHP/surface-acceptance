@@ -1,0 +1,77 @@
+name: Check 100-plugin migration from RC.6 to RC.7
+on:
+  workflow_dispatch:
+    inputs:
+      artifact:
+        description: RC.7 linux-sdk artifact ID
+        required: true
+        type: string
+      digest:
+        description: SHA-256 of the RC.7 Actions artifact
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  migrate:
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/v1-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SDK: bc738278d1025d7846e44db3965e93a458fdab2e
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SurfacePHP/surface
+          ref: ${{ env.SDK }}
+          path: upstream
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          extensions: zip, mbstring, ffi
+          coverage: none
+      - name: Fetch the two exact SDK uploads and verified plugin archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ inputs.artifact }}
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          [[ $ARTIFACT =~ ^[1-9][0-9]{9,12}$ && $DIGEST =~ ^[a-f0-9]{64}$ ]]
+          test "$(git -C upstream rev-parse HEAD^{tree})" = 8cf02a6f60f3f85e705c90d53c08eb092135e63b
+          test "$(git rev-parse HEAD:.surface/dev-plugins)" = 54bbf983443b6b85c6b5d59bccb4cec517b31962
+          php ci/inventory.php
+          base=repos/SurfacePHP/surface/actions
+          gh api "$base/runs/52998239482/jobs?per_page=100" | jq -e '
+            [.jobs[]|select(.name=="sdk / linux" and .head_sha==env.SDK and .conclusion=="success")]|length==1'
+          gh api "$base/artifacts/$ARTIFACT" | jq -e '
+            .name=="linux-sdk" and .expired==false and .digest=="sha256:"+env.DIGEST and
+            .workflow_run.id==52998239482 and .workflow_run.head_sha==env.SDK'
+          gh api "$base/artifacts/$ARTIFACT/zip" > new.zip
+          gh api "$base/artifacts/18185907577/zip" > old.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18341666901/zip" > plugins.zip
+          echo "$DIGEST  new.zip" | sha256sum -c -
+          echo '36da441b48671d458997f8867551962fd7be9255cbed570300a834c0f376d35d  old.zip' | sha256sum -c -
+          echo '9d899524ce3da1da267e11e4bfd776c25d6091b47b0847f177ba5582b899fd1e  plugins.zip' | sha256sum -c -
+      - name: Rebuild supplemental catalog and migrate offline
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsecret-1-0 libgtk-4-1 libwebkitgtk-6.0-4 libasound2t64 \
+            libzip4t64 libonig5 libsodium23 libcurl4t64 libicu74 libfido2-dev libsqlite3-dev llvm
+          bash -n evidence/upgrade.sh
+          sudo -n systemd-run --scope --quiet --unit="surface-local-$GITHUB_RUN_ID-upgrade" \
+            unshare --net /bin/bash -euc '
+              /usr/sbin/ip link set lo up
+              exec /usr/bin/setpriv --reuid="$1" --regid="$2" --init-groups --bounding-set=-all \
+                --inh-caps=-all --ambient-caps=-all --no-new-privs -- /usr/bin/env -i \
+                "PATH=$3" "HOME=$4" LANG=C.UTF-8 TZ=UTC COMPOSER_DISABLE_NETWORK=1 \
+                /bin/bash evidence/upgrade.sh "$5"
+            ' upgrade "$UID" "$(id -g)" "$PATH" "$RUNNER_TEMP/upgrade-home" "$(readlink /proc/self/ns/net)"
