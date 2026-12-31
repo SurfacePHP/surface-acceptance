@@ -1,0 +1,26 @@
+name: Check upstream access
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/access.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  access:
+    if: github.repository_id == '1519477048' && github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Read the pinned public SDK and confirmation with the job token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test -c /dev/kvm
+          gh api repos/SurfacePHP/surface/actions/artifacts/18324927982 \
+            --jq '[.id,.workflow_run.head_sha,.digest]|@tsv'
+          gh api repos/SurfacePHP/surface/actions/artifacts/18330011791/zip > "$RUNNER_TEMP/confirmation.zip"
+          echo "59dfeb824a291f96ba01ae8d00263bf0c5069273ac49a8863e2ff4d841bab3f8  $RUNNER_TEMP/confirmation.zip" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/confirmation.zip" confirmation.json | sha256sum | grep '^0e97f5893c6bf0514a5f3ec5d4a72e0ae38fe24a1e57e7dc1f3ad4355227e715 '
