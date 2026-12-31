@@ -5,6 +5,9 @@ const SDK = 'b56b2f6223578cdedd7217a1212dbe4ea1cadd62';
 const TREE = '31aeddf0af85e50ce2a2d057a1be8098863c8720';
 const CATALOG = 'fb17d6878738ed7d3c8e6596481a1323d1bf20cddf3b7d6176218166ec796513';
 const NATIVE = '8f16cf12c0184e5b3a2a816f2d1835b4aa923f7c';
+const PLUGIN_TREE = '54bbf983443b6b85c6b5d59bccb4cec517b31962';
+const STORE_ZIP = '68783263a44e247731ef05d8026c0971995707712e7c2f2b556244f2ed8b7121';
+const STORE_SOURCE = '13a1e574e6697327e8ac06e4a6fd9fad174eaf380664250162882297672358e7';
 const GROUPS = [
     'persistence' => ['sqlite', 'offline-sync'], 'incoming' => ['deep-links', 'share-target'],
     'providers' => ['crash-reporting', 'social-auth', 'stripe', 'passkeys'],
@@ -35,6 +38,66 @@ function readEntry(ZipArchive $zip, string $name): object
     return json_decode($data, flags: JSON_THROW_ON_ERROR);
 }
 
+function artifactZip(array $artifacts, string $name, int $run, string $revision): array
+{
+    $matches = array_values(array_filter($artifacts, fn($item) => $item->name === $name));
+    check(count($matches) === 1 && !$matches[0]->expired && $matches[0]->workflow_run->head_sha === $revision
+        && $matches[0]->workflow_run->id === $run, "Missing or mismatched artifact: $name");
+    $artifact = $matches[0];
+    $data = api("artifacts/$artifact->id/zip", true);
+    check(strlen($data) === $artifact->size_in_bytes && 'sha256:' . hash('sha256', $data) === $artifact->digest,
+        "Bad digest: $name");
+    check(file_put_contents('receipt.zip', $data) === strlen($data), 'Cannot write receipt');
+    $zip = new ZipArchive();
+    check($zip->open('receipt.zip', ZipArchive::RDONLY | ZipArchive::CHECKCONS) === true, "Bad ZIP: $name");
+    return [$zip, $artifact];
+}
+
+function catalogProof(ZipArchive $zip, array $versions): array
+{
+    check($zip->numFiles === 1 && $zip->getNameIndex(0) === 'extra.tar', 'Unexpected catalog wrapper');
+    $tar = $zip->getFromIndex(0);
+    check(is_string($tar) && file_put_contents('extra.tar', $tar) === strlen($tar), 'Missing catalog');
+    $archive = new PharData('extra.tar');
+    $index = $archive['extra/catalog/catalog.json']->getContent();
+    check(hash('sha256', $index) === CATALOG, 'Different catalog');
+    $catalog = json_decode($index, flags: JSON_THROW_ON_ERROR);
+    $pins = json_decode($archive['extra/versions.json']->getContent(), flags: JSON_THROW_ON_ERROR);
+    check($catalog->sdk === $pins->sdk && $pins->sdk === '1.0.0-rc.6' && $pins->catalogSha256 === CATALOG
+        && $pins->storeFix === STORE_ZIP && $pins->nativeRevision === NATIVE && $pins->source->revision === SDK
+        && $pins->distributable === false && (array) $pins->packages === $versions, 'Wrong catalog metadata');
+    $sources = json_decode(file_get_contents('sources.json'), flags: JSON_THROW_ON_ERROR);
+    $hashes = $native = [];
+    foreach ($sources->components as $source) {
+        if ($source->directory === '.surface/v1/private') continue;
+        $name = $source->package;
+        $entry = $catalog->packages->$name;
+        $slug = basename($name);
+        $bytes = $archive["extra/catalog/packages/$slug-$entry->version.zip"]->getContent();
+        $hashes[$name] = $slug === 'in-app-purchases' ? STORE_ZIP : $source->artifactSha256;
+        check($entry->version === $versions[$name] && $entry->sha256 === $hashes[$name]
+            && hash('sha256', $bytes) === $entry->sha256, "Changed package $name");
+        if ($slug === 'in-app-purchases') {
+            file_put_contents('store.zip', $bytes);
+            $store = new ZipArchive();
+            $path = 'native/windows/lib.rs';
+            check($store->open('store.zip', ZipArchive::RDONLY | ZipArchive::CHECKCONS) === true
+                && hash_file('sha256', "$source->directory/$path") === STORE_SOURCE
+                && $store->getFromName($path) === file_get_contents("$source->directory/$path"), 'Wrong Store source');
+            $store->close();
+        }
+        foreach ($entry->native as $path => $digest) {
+            check(!isset($native[$path]) && hash('sha256', $archive["extra/catalog/native/$path"]->getContent()) === $digest,
+                "Changed library $path");
+            $native[$path] = $digest;
+        }
+    }
+    check(count($hashes) === 16 && count($native) === 20 && count((array) $catalog->packages) === 16
+        && iterator_count(new RecursiveIteratorIterator($archive)) === 38, 'Wrong catalog inventory');
+    echo "PASS: 16 package archives, 20 libraries and Windows Store source\n";
+    return ['tree' => PLUGIN_TREE, 'storeSource' => STORE_SOURCE, 'archives' => $hashes, 'libraries' => $native];
+}
+
 $run = (int) getenv('INSTALLED');
 $revision = getenv('REVISION');
 $origin = api("runs/$run");
@@ -49,6 +112,10 @@ foreach (array_keys(GROUPS) as $name) if ($name !== 'providers') $suites[] = "an
 $proof = ['sdk' => SDK, 'tree' => TREE, 'distributable' => false, 'catalog' => CATALOG, 'native' => NATIVE,
     'run' => $run, 'revision' => $revision, 'verifier' => getenv('GITHUB_SHA'), 'jobs' => []];
 $versions = (array) json_decode(file_get_contents('baseline.json'), flags: JSON_THROW_ON_ERROR)->packages;
+check(trim(shell_exec('git rev-parse HEAD:.surface/dev-plugins')) === PLUGIN_TREE, 'Different plugin sources');
+[$zip, $catalogArtifact] = artifactZip($uploads->artifacts, "supplemental-$revision-$run", $run, $revision);
+$proof['plugins'] = catalogProof($zip, $versions) + ['artifact' => $catalogArtifact->id, 'digest' => $catalogArtifact->digest];
+$zip->close();
 $packages = array_map('basename', array_keys($versions));
 sort($packages);
 $sdkHash = null;
@@ -63,20 +130,12 @@ foreach ($jobs->jobs as $job) {
     $suite = $m[1];
     check(in_array($suite, $suites, true) && !isset($proof['jobs'][$suite]), "Duplicate or unknown $suite");
     $name = "observations-$suite-$revision-$job->run_attempt";
-    $matches = array_values(array_filter($uploads->artifacts, fn($item) => $item->name === $name));
-    check(count($matches) === 1 && !$matches[0]->expired && $matches[0]->workflow_run->head_sha === $revision,
-        "Missing report for $suite");
-    $artifact = $matches[0];
-    $data = api("artifacts/$artifact->id/zip", true);
-    check(strlen($data) === $artifact->size_in_bytes && 'sha256:' . hash('sha256', $data) === $artifact->digest, 'Bad artifact');
-    file_put_contents('receipt.zip', $data);
-    $zip = new ZipArchive();
-    check($zip->open('receipt.zip', ZipArchive::RDONLY | ZipArchive::CHECKCONS) === true, 'Bad ZIP');
+    [$zip, $artifact] = artifactZip($uploads->artifacts, $name, $run, $revision);
     $id = readEntry($zip, 'identity.json');
     check($id->suite === $suite && $id->workflow === $revision && $id->run === (string) $run
         && $id->attempt === (string) $job->run_attempt && $id->source->revision === SDK && $id->source->tree === TREE
         && $id->nativeRevision === NATIVE && $id->nativeRun === '52970976938' && $id->catalogSha256 === CATALOG
-        && $id->storeFix === '68783263a44e247731ef05d8026c0971995707712e7c2f2b556244f2ed8b7121'
+        && $id->storeFix === STORE_ZIP && $id->channel === 'integration'
         && $id->distributable === false && (array) $id->packages === $versions, "Mixed inputs: $suite");
     $row = ['job' => $job->id, 'attempt' => $job->run_attempt, 'artifact' => $artifact->id, 'digest' => $artifact->digest];
     if ($suite === 'kit') {
@@ -97,7 +156,8 @@ foreach ($jobs->jobs as $job) {
         $result = readEntry($zip, "$suite/results.json");
         $sdkHash ??= $result->sdk;
         check($result->revision === SDK && $result->sdk === $sdkHash && $result->catalog === CATALOG
-            && !$result->distributable && $result->runnerSha256 === hash_file('sha256', '.surface/v1/private/acceptance.php')
+            && $result->distributable === false && $result->channel === 'integration' && $result->version === $id->sdk
+            && $result->runnerSha256 === hash_file('sha256', '.surface/v1/private/acceptance.php')
             && $result->probeSha256 === hash_file('sha256', '.surface/v1/private/probe.php'), "Driver mismatch: $suite");
         $expected = match ($suite) {
             'apple' => ['ios-callbacks', 'macos-callbacks'],
@@ -116,7 +176,9 @@ foreach ($jobs->jobs as $job) {
                     "Wrong Lab: $case");
                 if ($group === 'android') {
                     foreach ($item->build->cases as $app => $apk) {
-                        check($apk->status === 'PASS' && count((array) $apk->registry) === 47, 'Unexpected APK');
+                        check($apk->status === 'PASS' && count((array) $apk->registry) === 47
+                            && count((array) $apk->stripeCertificates) === 5 && $apk->versionName === $id->sdk,
+                            'Unexpected APK');
                         $row['apks'][$app] = $apk->apkSha256;
                     }
                     check(count(array_unique($row['apks'])) === 2, 'Expected distinct APKs');
@@ -148,6 +210,12 @@ foreach ($jobs->jobs as $job) {
             } else {
                 check($item->packages === GROUPS[$group] && $item->level === ($os === 'android' ? 'emulator' :
                     ($group === 'providers' ? 'runtime/mock' : 'runtime')), "Different coverage: $case");
+                foreach ($item->packages as $slug) {
+                    $package = "surfacephp/$slug";
+                    $file = "$slug-{$versions[$package]}.zip";
+                    check($item->build->cli === $sdkHash && $item->build->composer->$package === $versions[$package]
+                        && $item->build->packages->$file === $proof['plugins']['archives'][$package], "Different build: $case");
+                }
             }
             $row['cases'][$case] = ['level' => $item->level, 'packages' => $item->packages, 'observations' => $item->observations];
             echo "$case $item->level $item->observations\n";
@@ -158,5 +226,6 @@ foreach ($jobs->jobs as $job) {
 }
 check(isset($proof['catalogJob']) && count($proof['jobs']) === 14 && count($packages) === 16, 'Incomplete verification');
 ksort($proof['jobs']);
+$proof['installedCli'] = $sdkHash;
 file_put_contents('verified.json', json_encode($proof, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
 echo "PASS: 14 installed suites on one SDK, catalog and driver revision\n";
