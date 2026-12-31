@@ -38,9 +38,10 @@ fi
 mapfile -t packages < <(jq -r '.packages | keys[] | split("/")[1]' "$catalog/catalog.json")
 test "${#packages[@]}" = 16
 diagnose() {
+  df -h "$RUNNER_TEMP"
   for log in "$out"/"$SUITE"/*-*.log; do
     if [[ -f "$log" ]]; then
-      grep -E '^[a-zA-Z0-9:-]+ FAIL |^surface: |OutOfMemoryError|^FAILURE:|Exception:|^ERROR: ' "$log" |
+      grep -E '^[a-zA-Z0-9:-]+ FAIL |^surface: |OutOfMemoryError|^FAILURE:|Exception:|^ERROR: |^> Task .* FAILED|No space left' "$log" |
         grep -viE 'token|secret|credential|pairing|authorization' | cut -c1-350 | tail -24 || true
     fi
   done

@@ -183,7 +183,8 @@ function serviceCase($server, string $bundle, string $home, string $name, array 
             case 'bad-origin': $value['origin'] .= '/unwanted'; break;
         }
         if ($value !== $settings[$plugin]) {
-            writeJson($file, $value);
+            // Removing the only CA must still produce a settings object.
+            writeJson($file, (object) $value);
         }
         $start = hrtime(true);
         [$exit, $out, $err] = withFixture($server, "$home/server", serviceHandler($home, $name),
@@ -200,7 +201,9 @@ function serviceCase($server, string $bundle, string $home, string $name, array 
         ensure(!str_contains($out . $err, $word), 'Sensitive data in host output');
     }
     $result = "$name verified";
-    ensure($exit === 0 && json_decode($out, flags: JSON_THROW_ON_ERROR)->root->props->text === $result, 'Wrong snapshot');
+    preg_match('/Failed: [a-zA-Z0-9 \\\\_-]{1,96}/', $err, $failure);
+    ensure($exit === 0 && json_decode($out, flags: JSON_THROW_ON_ERROR)->root->props->text === $result,
+        "Wrong snapshot (exit $exit) " . ($failure[0] ?? ''));
     $events = is_file("$home/events") ? file("$home/events", FILE_IGNORE_NEW_LINES) : [];
     if ($op === 'key') {
         $events = is_file("$home/devices") ? file("$home/devices", FILE_IGNORE_NEW_LINES) : [];

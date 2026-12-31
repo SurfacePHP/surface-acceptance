@@ -206,6 +206,8 @@ $env = ['HOME' => $home, 'XDG_CACHE_HOME' => "$home/.cache", 'LANG' => 'C.UTF-8'
     + androidSettings($version) + array_intersect_key(getenv(), array_flip(['PATH', 'TMPDIR', 'ANDROID_HOME',
         'ANDROID_SDK_ROOT', 'JAVA_HOME', 'GRADLE', 'GRADLE_USER_HOME', 'SURFACE_LOCAL_RELEASE',
         'SURFACE_PLUGIN_CATALOG', 'SURFACE_PLUGIN_CATALOG_SHA256']));
+$env['GRADLE_OPTS'] = '-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx4096m';
+$env['JAVA_TOOL_OPTIONS'] = '-XX:ActiveProcessorCount=2 -XX:+ExitOnOutOfMemoryError';
 if ($argc === 6) {
     $env['SURFACE_ANDROID_VERSION_CODE'] = $argv[5];
 }
@@ -261,6 +263,11 @@ foreach (['lab', 'lab-dev'] as $name) {
         $report['cases'][$name] = inspectLab($apk, $sdk, $project, $env, $entries, $dev, $run);
     } catch (Throwable $e) {
         $report['cases'][$name] = ['status' => 'FAIL', 'reason' => $e->getMessage()];
+        $reason = preg_replace('/\s+/', ' ', $e->getMessage());
+        if (preg_match('/token|secret|credential|pairing|authorization|password|keyfile|api.key/i', $reason)) {
+            $reason = 'Sensitive diagnostic omitted';
+        }
+        fwrite(STDERR, "$name FAIL " . basename($e->getFile()) . ':' . $e->getLine() . " $reason\n");
         if ($e instanceof AcceptanceInterrupted) {
             throw $e;
         }

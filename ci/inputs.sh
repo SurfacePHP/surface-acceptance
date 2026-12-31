@@ -18,6 +18,10 @@ for os in linux windows; do
   row=$(jq -ce --arg label "native-$os-$NATIVE_SHA" '.artifacts[] | select(.name==$label and .expired==false and .workflow_run.head_sha==env.NATIVE_SHA)' artifacts.json)
   id=$(jq -r .id <<< "$row")
   digest=$(jq -r '.digest | ltrimstr("sha256:")' <<< "$row")
+  case "$os" in
+    linux) [[ $id == 18332228535 && $digest == f391457d9156eeebf1d500877834de4bece38e0fb7df2f8f82d1539467408398 ]] ;;
+    windows) [[ $id == 18333170395 && $digest == 1632fff90a5440c2fefa7526cb257ff8354ccab6eeb328021d61ff92bf30c262 ]] ;;
+  esac
   gh api "$base/artifacts/$id/zip" > "$os.zip"
   echo "$digest  $os.zip" | sha256sum -c -
   unzip -qn "$os.zip" -d native

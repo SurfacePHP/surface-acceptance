@@ -17,8 +17,9 @@ ensure($expected[$purchase] === '777564eb599d7a166a7be9f1795c8f9d32122c77260bd6c
 $expected[$purchase] = '13a1e574e6697327e8ac06e4a6fd9fad174eaf380664250162882297672358e7';
 foreach ([
     'fixture-http.php' => '38876312e7f79e27ca996e8c8cb2df288b0a29ffc4fe9d86534c185d672398c7',
-    'media.php' => 'f62be5134dbe446eb5cee85a18662f5ae3ea94cfb8bd9cedba0be4f1b407ffe4',
-    'providers.php' => 'e20d7a3c3e4a56fe8e0ca5933e0d5983e3933900895af75448719c5bbdc574c4',
+    'media.php' => '77c43768270550bca5de21397c37e0faf045c95e40eef139f7b78c412a8498af',
+    'providers.php' => 'b77f5b6b5eb9d44b68bd972bbced585a94407d54b4a7f7f053195998f429d0a4',
+    'build-lab.php' => '8ba6a56f1216401b0fd2d6849761ed70771011b6a25efe72c554d65dba1dcd88',
     'mobile-services.php' => '827a4c2c7b89c83150aea6047115043c03f9daa8c50d50025f2a8e40705d885a',
 ] as $name => $pin) {
     $expected[".surface/v1/private/$name"] = $pin;

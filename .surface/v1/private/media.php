@@ -130,12 +130,17 @@ function mediaConverter(string $home): void
         <?php
         $home = getenv('HOME');
         $mode = getenv('SURFACE_OPERATION_PROBE');
-        $target = end($argv);
+        // The plugin passes an anonymous file on stdout. Reopening its procfs
+        // path through PHP can create a separate file named "... (deleted)".
+        if (end($argv) !== '/proc/self/fd/1' || !stream_is_local(STDOUT)) exit(2);
+        $emit = static function (string $data): void {
+            if (fwrite(STDOUT, $data) !== strlen($data) || !fflush(STDOUT)) exit(3);
+        };
         file_put_contents("$home/converter.pid", (string) getmypid());
-        if ($mode === 'Forged') file_put_contents($target, 'not a JPEG');
-        if ($mode === 'Unclaimed') copy("$home/source/rotate.jpg", $target);
+        if ($mode === 'Forged') $emit('not a JPEG');
+        if ($mode === 'Unclaimed') $emit(file_get_contents("$home/source/rotate.jpg"));
         if (in_array($mode, ['Pending', 'Crash', 'Deadline', 'Full'], true)) {
-            file_put_contents($target, 'partial');
+            $emit('partial');
             if ($mode === 'Full') exit(1);
             sleep($mode === 'Deadline' ? 580 : 16);
             exit(1);
@@ -157,8 +162,10 @@ function mediaRun(string $home, string $bundle, string $action, string $log, arr
             $state = proc_get_status($proc);
             return $state['running'] ? null : $state;
         }, 'Standalone media operation', $action === 'Deadline' ? 580 : 33, 25000);
+        preg_match('/Failed: [a-zA-Z0-9 \\\\_-]{1,96}/', file_get_contents($log), $failure);
         ensure($action === 'Crash' ? ($status['signaled'] && $status['termsig'] === SIGKILL)
-            : ($status['exitcode'] === 0 && readJson("$home/out")->root->props->text === "$action verified"), 'Wrong media exit or snapshot');
+            : ($status['exitcode'] === 0 && readJson("$home/out")->root->props->text === "$action verified"),
+            "Wrong media exit or snapshot (exit {$status['exitcode']}, signal {$status['termsig']}) " . ($failure[0] ?? ''));
     } finally {
         if (proc_get_status($proc)['running']) {
             proc_terminate($proc, SIGKILL);
