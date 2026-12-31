@@ -1,0 +1,49 @@
+name: Verify installed plugin evidence
+on:
+  workflow_dispatch:
+    inputs:
+      installed:
+        description: Successful installed acceptance run ID
+        required: true
+        type: string
+      revision:
+        description: Expected installed acceptance commit
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/v1-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          coverage: none
+          extensions: zip
+      - name: Verify receipts, runners and catalog across all suites
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INSTALLED: ${{ inputs.installed }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          [[ $INSTALLED =~ ^[1-9][0-9]{9,12}$ && $REVISION =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$REVISION" HEAD
+          git diff --exit-code "$REVISION" HEAD -- .surface ci .github/workflows/installed.yml baseline.json sources.json
+          php evidence/verify.php
+          sha256sum verified.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-${{ inputs.revision }}-${{ github.run_attempt }}
+          path: verified.json
+          if-no-files-found: error
+          retention-days: 30
