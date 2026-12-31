@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      SDK: bc738278d1025d7846e44db3965e93a458fdab2e
+      SDK: 1ca4312a69437faea96267d8e4ee6148bde33ff9
       TZ: UTC
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -45,15 +45,15 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           [[ $ARTIFACT =~ ^[1-9][0-9]{9,12}$ && $DIGEST =~ ^[a-f0-9]{64}$ ]]
-          test "$(git -C upstream rev-parse HEAD^{tree})" = 8cf02a6f60f3f85e705c90d53c08eb092135e63b
+          test "$(git -C upstream rev-parse HEAD^{tree})" = 2bc4e12ea7a74a0fefc1b0fc4a6d16b473f23d85
           test "$(git rev-parse HEAD:.surface/dev-plugins)" = 54bbf983443b6b85c6b5d59bccb4cec517b31962
           php ci/inventory.php
           base=repos/SurfacePHP/surface/actions
-          gh api "$base/runs/52998239482/jobs?per_page=100" | jq -e '
+          gh api "$base/runs/53000085652/jobs?per_page=100" | jq -e '
             [.jobs[]|select(.name=="sdk / linux" and .head_sha==env.SDK and .conclusion=="success")]|length==1'
           gh api "$base/artifacts/$ARTIFACT" | jq -e '
             .name=="linux-sdk" and .expired==false and .digest=="sha256:"+env.DIGEST and
-            .workflow_run.id==52998239482 and .workflow_run.head_sha==env.SDK'
+            .workflow_run.id==53000085652 and .workflow_run.head_sha==env.SDK'
           gh api "$base/artifacts/$ARTIFACT/zip" > new.zip
           gh api "$base/artifacts/18185907577/zip" > old.zip
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18341666901/zip" > plugins.zip
