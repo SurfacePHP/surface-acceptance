@@ -104,13 +104,46 @@ $origin = api("runs/$run");
 check($origin->head_sha === $revision && $origin->head_branch === 'ci/v1-integration'
     && $origin->path === '.github/workflows/installed.yml' && $origin->event === 'push'
     && $origin->head_repository->id === 1519477048 && $origin->conclusion === 'success', 'Wrong installer run');
-$jobs = api("runs/$run/jobs?per_page=100");
 $uploads = api("runs/$run/artifacts?per_page=100");
-check($jobs->total_count === 15 && count($jobs->jobs) === 15, 'Expected catalog and 14 jobs');
+// GitHub gives previously successful jobs new IDs on partial reruns. Only a
+// real execution produced an upload; match each copy to its preceding job.
+$executions = $failures = $seen = [];
+check($origin->run_attempt >= 1 && $origin->run_attempt <= 10, 'Unexpected attempt count');
+for ($attempt = 1; $attempt <= $origin->run_attempt; ++$attempt) {
+    $jobs = api("runs/$run/attempts/$attempt/jobs?per_page=100");
+    check($jobs->total_count === 15 && count($jobs->jobs) === 15, 'Expected catalog and 14 jobs');
+    $names = [];
+    foreach ($jobs->jobs as $job) {
+        $name = $job->name;
+        $prior = $executions[$name] ?? null;
+        check(!isset($names[$name]) && !isset($seen[$job->id]) && $job->id > 0
+            && $job->head_sha === $revision && $job->head_branch === $origin->head_branch
+            && $job->run_id === $run && $job->run_attempt === $attempt && $job->status === 'completed'
+            && $job->labels === ['ubuntu-24.04'] && $job->runner_group_name === 'GitHub Actions'
+            && $job->runner_id > 0 && $job->started_at <= $job->completed_at, "Wrong job: $name");
+        $names[$name] = $seen[$job->id] = true;
+        if ($job->runner_group_id === null) {
+            check($prior && $job->created_at > $job->completed_at && $job->conclusion === 'success'
+                && $prior->conclusion === 'success' && $job->runner_id === $prior->runner_id
+                && $job->runner_name === $prior->runner_name && $job->steps == $prior->steps
+                && $job->started_at === $prior->started_at && $job->completed_at === $prior->completed_at,
+                "Different execution copied: $name");
+            continue;
+        }
+        check($job->runner_group_id === 0 && $job->created_at <= $job->started_at
+            && (!$prior || ($prior->conclusion === 'failure' && $prior->completed_at < $job->created_at)),
+            "Unexpected rerun: $name");
+        $executions[$name] = $job;
+        if ($job->conclusion === 'failure') {
+            $failures[] = ['name' => $name, 'attempt' => $attempt, 'job' => $job->id];
+        }
+    }
+    check(count($executions) === 15, 'Changed job list');
+}
 $suites = ['apple', 'kit', 'cross', 'linux', 'linux-lab', 'android-lab'];
 foreach (array_keys(GROUPS) as $name) if ($name !== 'providers') $suites[] = "android-$name";
 $proof = ['sdk' => SDK, 'tree' => TREE, 'distributable' => false, 'catalog' => CATALOG, 'native' => NATIVE,
-    'run' => $run, 'revision' => $revision, 'verifier' => getenv('GITHUB_SHA'), 'jobs' => []];
+    'run' => $run, 'revision' => $revision, 'verifier' => getenv('GITHUB_SHA'), 'failedAttempts' => $failures, 'jobs' => []];
 $versions = (array) json_decode(file_get_contents('baseline.json'), flags: JSON_THROW_ON_ERROR)->packages;
 check(trim(shell_exec('git rev-parse HEAD:.surface/dev-plugins')) === PLUGIN_TREE, 'Different plugin sources');
 [$zip, $catalogArtifact] = artifactZip($uploads->artifacts, "supplemental-$revision-$run", $run, $revision);
@@ -119,12 +152,17 @@ $zip->close();
 $packages = array_map('basename', array_keys($versions));
 sort($packages);
 $sdkHash = null;
-foreach ($jobs->jobs as $job) {
+foreach ($executions as $job) {
     check($job->head_sha === $revision && $job->runner_id > 0 && $job->conclusion === 'success'
         && $job->run_id === $run && $job->run_attempt > 0, "Wrong job: $job->name");
     if ($job->name === 'catalog') {
         $proof['catalogJob'] = $job->id;
         continue;
+    }
+    foreach (['Fetch exact SDK or clean installation kit', 'Provision disposable runner',
+        'Run without network, capabilities or credentials', 'Retain test summaries'] as $step) {
+        check(count(array_filter($job->steps, fn($s) => $s->name === $step && $s->conclusion === 'success')) === 1,
+            "Missing step: $job->name / $step");
     }
     check(preg_match('/^installed \(([a-z-]+)\)$/D', $job->name, $m) === 1, 'Unexpected suite');
     $suite = $m[1];
