@@ -1,0 +1,83 @@
+name: Windows compatibility in Wine
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/v1-integration]
+    paths: ['.github/workflows/wine.yml', 'evidence/wine.*']
+permissions:
+  actions: read
+  contents: read
+env:
+  SDK_SHA: b56b2f6223578cdedd7217a1212dbe4ea1cadd62
+  CATALOG: fb17d6878738ed7d3c8e6596481a1323d1bf20cddf3b7d6176218166ec796513
+jobs:
+  wine:
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/v1-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SurfacePHP/surface
+          ref: ${{ env.SDK_SHA }}
+          path: upstream
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          coverage: none
+          extensions: zip, mbstring
+      - name: Pin SDK and supplemental package archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git -C upstream rev-parse HEAD)" = "$SDK_SHA"
+          test "$(git -C upstream rev-parse HEAD^{tree})" = 31aeddf0af85e50ce2a2d057a1be8098863c8720
+          gh api repos/SurfacePHP/surface/actions/artifacts/18325766564/zip > windows.zip
+          echo '5e4028573cd0c87455454a247ad298b9ccb475b8f00f316417f11b9684a4cc7e  windows.zip' | sha256sum -c -
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18338157488/zip" > supplemental.zip
+          echo '5573d30e714ab2b68484728478d538f63e87cfcadc0a711245ba8023ea1355cf  supplemental.zip' | sha256sum -c -
+      - name: Prepare private Wine prefix inputs
+        run: |
+          set -euo pipefail
+          bash -n evidence/wine.sh
+          php ci/inventory.php
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get install --no-install-recommends -y wine64 wine libarchive-tools xvfb xauth fonts-dejavu-core llvm
+          curl -fsSL --retry 3 https://windows.php.net/downloads/releases/archives/php-8.5.12-nts-Win32-vs17-x64.zip -o runtime.zip
+          echo '2ab242af38d76bdf417cde5ec048b1bcd76a5a40f39a3d15d5f046f38571c477  runtime.zip' | sha256sum -c -
+          unzip -q runtime.zip ext/php_ffi.dll -d runtime
+          echo '90dfeb7d653b8ed6ecd0b1b104f84669eb7a52076af17ad3b6cc54ec891c3557  runtime/ext/php_ffi.dll' | sha256sum -c -
+          curl -fsSL --retry 3 https://download.visualstudio.microsoft.com/download/pr/73aabf2e-9532-4f68-99f7-3247081a619c/CC0FF0EB1DC3F5188AE6300FAEF32BF5BEEBA4BDD6E8E445A9184072096B713B/VC_redist.x64.exe -o redist.exe
+          echo 'cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b  redist.exe' | sha256sum -c -
+          unzip -q windows.zip -d candidate
+          unzip -q candidate/release/surface-sdk-windows-x64.zip -d sdk
+          test "$(cat sdk/integration-commit)" = "$SDK_SHA"
+          echo 'e356f6522c1ac3e4d6cb8d5d2e85a5ef7145b5da1af886cd0dc1ab4e807251fa  candidate/release/catalog/catalog.json' | sha256sum -c -
+          unzip -p supplemental.zip extra.tar | tar -xf -
+          echo "$CATALOG  extra/catalog/catalog.json" | sha256sum -c -
+      - name: Test both catalogs and portable apps without network access
+        run: |
+          set -euo pipefail
+          sudo -n systemd-run --scope --quiet --unit="surface-local-$GITHUB_RUN_ID-wine" \
+            unshare --net /bin/bash -euc '
+              /usr/sbin/ip link set lo up
+              exec /usr/bin/setpriv --reuid="$1" --regid="$2" --init-groups --bounding-set=-all \
+                --inh-caps=-all --ambient-caps=-all --no-new-privs -- /usr/bin/env -i "${@:3}"
+            ' suite "$UID" "$(id -g)" "PATH=$PATH" "HOME=$RUNNER_TEMP/wine-home" LANG=C.UTF-8 TZ=UTC \
+              "CATALOG=$CATALOG" /bin/bash evidence/wine.sh "$(readlink /proc/self/ns/net)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: wine-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            report/results.json
+            report/abi.log
+            assets/results.json
+          if-no-files-found: error
+          retention-days: 14
