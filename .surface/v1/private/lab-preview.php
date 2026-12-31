@@ -59,10 +59,26 @@ $work = temporary(sys_get_temp_dir(), 'surface-lab-preview-');
 try {
     pairingPreview($cli, $work, "$dir/project", $entry, function ($settings) use ($work, $runner, $apk, $out, &$report) {
         $tests = realpath(ROOT . '/tests');
+        // pairingPreview copies the entry, Composer manifest and vendor tree.
+        // The Lab entry also uses the shared probe UI from this SDK revision.
+        $helper = "$tests/runtime/operations.php";
+        $dest = "$work/preview/operations.php";
+        $report['helperSha256'] = hash_file('sha256', $helper);
+        ensure(!file_exists($dest) && !is_link($dest) && copy($helper, $dest)
+            && hash_file('sha256', $dest) === $report['helperSha256']
+            && hash_file('sha256', "$work/preview/app.php") === $report['app']
+            && is_file("$work/preview/vendor/autoload.php"), 'Incomplete preview project');
         $env = ['SURFACE_TESTS' => $tests, 'SURFACE_ANDROID_TEST_WORK' => "$work/emulator",
             'SURFACE_ANDROID_TEST_ARTIFACTS' => "$work/shots", 'SURFACE_ANDROID_EPHEMERAL' => '1'] + $settings + getenv();
         $cmd = ['argv' => ['bash', "$tests/run-android-emulator.sh", 'suite', PHP_BINARY, $runner, $apk], 'cwd' => $work];
         $text = captureAcceptance($cmd, $work, $env, 2100);
+        if ($cmd['exit'] !== 0) {
+            preg_match_all('/^[0-7]-[a-z]+ verified$/m', $text, $matches);
+            $log = file_get_contents("$work/server.log");
+            $markers = array_filter(['Fatal error', 'Uncaught', 'Failed opening required', 'Parse error',
+                'Permission denied', 'worker exited', 'Address already in use'], fn($key) => stripos($log, $key) !== false);
+            fwrite(STDERR, 'Preview FAIL steps=' . count($matches[0]) . ' server=' . implode(',', $markers) . "\n");
+        }
         previewEvidence($work, $out, $text, $cmd['exit'], $report);
         return 0;
     });

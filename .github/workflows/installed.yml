@@ -123,5 +123,7 @@ jobs:
             reports/*/results.json
             reports/*/*/callbacks.json
             reports/*/report.json
+            reports/android-lab/lab-android/installed.json
+            reports/android-lab/lab-android/preview/results.json
           if-no-files-found: warn
           retention-days: 14

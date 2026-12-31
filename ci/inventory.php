@@ -21,6 +21,8 @@ foreach ([
     'providers.php' => 'b77f5b6b5eb9d44b68bd972bbced585a94407d54b4a7f7f053195998f429d0a4',
     'build-lab.php' => '7e25ae27c406219d30d5e7a0b15da969bbe15641d47b50ce7540515e56f9ee1f',
     'test-probe.php' => '18f8cbbdee35f2a81aa2f97de7f9e01accaa997bc1d8ac7e13de5e5a8674309d',
+    'lab-preview.php' => '1c84ae77a900bb4a524499122931941ed4f4cf96018845f5620fc75ec41bd789',
+    'preview-android.php' => '38f8a20a6b157227054275767e159742c2eed1075369d7082386064746d8b67d',
     'mobile-services.php' => '827a4c2c7b89c83150aea6047115043c03f9daa8c50d50025f2a8e40705d885a',
 ] as $name => $pin) {
     $expected[".surface/v1/private/$name"] = $pin;

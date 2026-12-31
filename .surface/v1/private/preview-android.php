@@ -16,6 +16,24 @@ adb('install', '-r', $argv[1]);
 writeJson(ARTIFACTS . '/installed.json', installedAndroidBuild($argv[1]));
 deviceShell('pm', 'clear', PACKAGE);
 adb('reverse', 'tcp:8765', 'tcp:8765');
+function previewStatus(string $text, string $shot): void
+{
+    until(static function () use ($text, $shot) {
+        foreach (nodes() as $node) {
+            if ($node['package'] !== PACKAGE) continue;
+            foreach ([$node['text'], $node['content-desc']] as $label) {
+                if (str_starts_with($label, 'Failed:')) {
+                    throw new RuntimeException("Preview assertion failed at $shot");
+                }
+                if ($label === $text) {
+                    capture($shot);
+                    return true;
+                }
+            }
+        }
+        return str_contains(textOf(screen($shot)), $text);
+    }, "Missing $text at $shot", 30);
+}
 try {
     deviceShell('pm', 'grant', PACKAGE, 'android.permission.CAMERA');
     deviceShell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS');
@@ -23,7 +41,7 @@ try {
     tapNode(appButton('Scan QR code'));
     waitText('Confirm connection', 'confirmation');
     tapNode(appButton('Connect'));
-    waitText('Ready', 'ready');
+    previewStatus('Ready', 'ready');
     $entry = getenv('SURFACE_PAIRING_WORK') . '/preview/app.php';
     $source = file_get_contents($entry);
     $updated = str_replace('Store', 'Stored', $source);
@@ -35,10 +53,10 @@ try {
             // OCR skips white text on the filled button on the API 35 image.
             appButton('Stored');
             capture('reloaded');
-            waitText('Ready', 'reset');
+            previewStatus('Ready', 'reset');
         }
         tapNode(appButton($label));
-        waitText("$label verified", $shot);
+        previewStatus("$label verified", $shot);
         echo "$shot verified\n";
     }
     waitText('Home', 'return', 'Home');

@@ -120,6 +120,20 @@ foreach ($jobs->jobs as $job) {
                         $row['apks'][$app] = $apk->apkSha256;
                     }
                     check(count(array_unique($row['apks'])) === 2, 'Expected distinct APKs');
+                    $installed = readEntry($zip, 'android-lab/lab-android/installed.json');
+                    $preview = readEntry($zip, 'android-lab/lab-android/preview/results.json');
+                    check($installed->versionPinned && $installed->apkSha256 === $row['apks']['lab']
+                        && $preview->status === 'PASS' && $preview->exit === 0
+                        && $preview->apk === $row['apks']['lab-dev'] && $preview->installed->versionPinned
+                        && $preview->installed->apkSha256 === $preview->apk && $preview->sdk === $sdkHash
+                        && $preview->helperSha256 === '133af8d27d1b5a8bcefde228f0f668fdf6225858e382c21edbe3325c16e745a5'
+                        && $preview->app === hash_file('sha256', '.surface/v1/private/runtime/preview/app.php')
+                        && $preview->test === hash_file('sha256', '.surface/v1/private/preview-android.php')
+                        && $preview->runner === hash_file('sha256', '.surface/v1/private/lab-preview.php')
+                        && count((array) $preview->screens) === 12, 'Incomplete Android preview');
+                    foreach ($preview->screens as $step => $digest) {
+                        check($item->evidence->{"lab-android/preview/$step.png"} === $digest, 'Preview screenshot mismatch');
+                    }
                 } else {
                     check(count(preg_grep('~^lib/plugins/.*\.so$~', array_keys((array) $item->build->files))) === 32, 'Lab SOs');
                 }
