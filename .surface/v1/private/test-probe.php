@@ -170,6 +170,14 @@ labPayload([$prefix . 'project/app.php'], false);
 rejectProbe(fn() => labPayload([$prefix . 'dev.php'], false), 'Mixed Lab launchers');
 rejectProbe(fn() => labPayload([$prefix . 'project/app.php'], true), 'Mixed Lab launchers');
 labPayload(['assets/surface-app/cacert.crt'], true);
+foreach ([true, false] as $dev) {
+    labPayload(array_keys(LAB_STRIPE_CERTS), $dev, LAB_STRIPE_CERTS);
+    foreach (LAB_STRIPE_CERTS as $path => $pin) {
+        rejectProbe(fn() => labPayload([$path], $dev), 'Unsafe Lab payload');
+        rejectProbe(fn() => labPayload([$path], $dev, [$path => str_repeat('0', 64)]), 'Unsafe Lab payload');
+        rejectProbe(fn() => labPayload(["copy/$path"], $dev, ["copy/$path" => $pin]), 'Unsafe Lab payload');
+    }
+}
 foreach (['assets/probe-ca.txt', 'assets/leaf.key', 'assets/surface-app/root.pem', 'res/raw/debug.p12',
     'assets/surface-app/root.crt', 'assets/surface-app/app/project/cacert.crt', 'res/raw/test.CER', 'assets/leaf.der'] as $file) {
     rejectProbe(fn() => labPayload([$file], true), 'Unsafe Lab payload');

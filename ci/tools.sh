@@ -88,5 +88,18 @@ if [[ "$SUITE" == android-* ]]; then
     timeout -k 30s 9m "$RUNNER_TEMP/gradle-8.14.5/bin/gradle" -p "$warm" --max-workers=2 --no-daemon \
       '-Dorg.gradle.jvmargs=-Xmx4096m -XX:ActiveProcessorCount=2 -XX:+ExitOnOutOfMemoryError' \
       -PsurfaceId=dev.surfacephp.fixture assembleRelease
+    if [[ $SUITE == android-lab ]]; then
+      aars=("$GRADLE_USER_HOME"/caches/modules-2/files-2.1/com.stripe/stripe-3ds2-android/23.26.0/*/stripe-3ds2-android-23.26.0.aar)
+      test "${#aars[@]}" = 1
+      echo "b96e21cec6be0328fc2b741af45b39a97e48548dc528996b13e03706566b262b  ${aars[0]}" | sha256sum -c -
+      php -r '
+        require ".surface/v1/private/build-lab.php";
+        $zip = apkFile($argv[1]);
+        foreach (LAB_STRIPE_CERTS as $name => $pin) {
+            ensure(hash("sha256", $zip->getFromName($name)) === $pin, "Unexpected certificate: $name");
+        }
+        echo "PASS 5 Stripe directory server certificates\n";
+      ' "${aars[0]}"
+    fi
   fi
 fi

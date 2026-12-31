@@ -39,6 +39,10 @@ mapfile -t packages < <(jq -r '.packages | keys[] | split("/")[1]' "$catalog/cat
 test "${#packages[@]}" = 16
 diagnose() {
   df -h "$RUNNER_TEMP"
+  if [[ -f "$out/linux/linux-media/Replace.log" ]]; then
+    grep -viE 'token|secret|credential|pairing|authorization|PRIVATE_FIXTURE|BEGIN |END ' "$out/linux/linux-media/Replace.log" |
+      cut -c1-230 | tail -22 || true
+  fi
   for log in "$out"/"$SUITE"/*-*.log; do
     if [[ -f "$log" ]]; then
       grep -E '^[a-zA-Z0-9:-]+ FAIL |^surface: |OutOfMemoryError|^FAILURE:|Exception:|^ERROR: |^> Task .* FAILED|No space left' "$log" |
@@ -88,7 +92,11 @@ case "$SUITE" in
     args=(--platform linux)
     for slug in sqlite deep-links crash-reporting media-player; do args+=(--package "$slug"); done
     expected=4 ;;
-  linux-lab|android-lab) args=(--platform "${SUITE%-lab}" --lab-only) ;;
+  linux-lab|android-lab)
+    if [[ $SUITE == android-lab ]]; then
+      php "$driver/test-probe.php" "$catalog"
+    fi
+    args=(--platform "${SUITE%-lab}" --lab-only) ;;
   android-*)
     [[ -r /dev/kvm && -w /dev/kvm ]]
     slug=$(php -r 'require ".surface/v1/private/probe.php"; echo PROBE_GROUPS[$argv[1]][0];' "${SUITE#android-}")

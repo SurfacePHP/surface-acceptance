@@ -75,13 +75,27 @@ function labPermissions(string $dump, array $required): array
     return $permissions;
 }
 
-function labPayload(array $files, bool $dev): void
+// Public directory server certificates from stripe-android v23.26.0,
+// 3ds2sdk/src/main/assets. These are not general-purpose TLS trust anchors.
+const LAB_STRIPE_CERTS = [
+    'assets/ds-amex.pem' => 'b25ca74e3c9ed1c2899b1a3c261f6b2d886427223511aa13bb1174b961231ffa',
+    'assets/ds-cartesbancaires.pem' => '8d760877861fbe06a4377b40b707bca62e44a87ddc93b174fedc97d1671c3f7f',
+    'assets/ds-discover.cer' => '0e38cb4e26223837f614e92c3f4971b635c8753af2cb1de8b26cd8c8f57ac494',
+    'assets/ds-mastercard.crt' => '6d473a354af95c77581dfa511a415547c0332c5191b3d8088b3c963e304ba6a9',
+    'assets/ds-visa.crt' => '07b2cda1d97749f57123e7a86b92cd36b2b9d02a499f15dcd27dfcc1116f1e33',
+];
+
+function labPayload(array $files, bool $dev, array $hashes = []): void
 {
     $base = 'assets/surface-app/app/';
     foreach ($files as $file) {
+        if (isset(LAB_STRIPE_CERTS[$file])) {
+            ensure(($hashes[$file] ?? null) === LAB_STRIPE_CERTS[$file], "Unsafe Lab payload: $file");
+            continue;
+        }
         ensure($file === 'assets/surface-app/cacert.crt'
             || !preg_match('~(?:^|/)(?:probe-ca\.txt|[^/]+\.(?:crt|cer|der|pem|key|p8|p12|pfx|jks|keystore))$~iD', $file),
-            'Unsafe Lab payload');
+            "Unsafe Lab payload: $file");
         if (!str_starts_with($file, $base)) {
             continue;
         }
@@ -111,13 +125,15 @@ function inspectLab(string $apk, string $sdk, string $app, array $env, array $en
     $rate = new RcStream();
     try {
         $files = apkEntries($zip);
-        labPayload(array_keys($files), $dev);
         $hashes = [];
         foreach (rcZipMembers($zip) as $path => [$index, , , $dir]) {
             if (!$dir) {
                 $hashes[$path] = rcZipDigest($zip, $index, $rate);
             }
         }
+        labPayload(array_keys($files), $dev, $hashes);
+        ensure(!array_diff_key(LAB_STRIPE_CERTS, $hashes), 'Missing Stripe 3DS2 certificates');
+        $version['stripeCertificates'] = LAB_STRIPE_CERTS;
         $version['compressedRuntimeSha256'] = verifyRuntime($zip, templateRuntime("$sdk/android"));
         if (count($entries) === 100) {
             rcMobileResources($hashes, 'assets/');

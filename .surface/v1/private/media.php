@@ -276,13 +276,14 @@ function mediaDisplay(string $home, Closure $action): void
     touch($auth);
     chmod($auth, 0600);
     $env = ['HOME' => $home, 'PATH' => '/usr/bin', 'DISPLAY' => ":$id", 'XAUTHORITY' => $auth,
+        'LP_NUM_THREADS' => '1', 'GALLIUM_DRIVER' => 'llvmpipe', 'MESA_SHADER_CACHE_DISABLE' => 'true',
         'XDG_RUNTIME_DIR' => $home, 'LIBGL_ALWAYS_SOFTWARE' => '1', 'LANG' => 'C.UTF-8', 'DBUS_SESSION_BUS_ADDRESS' => 'disabled:'];
     $proc = proc_open(['xauth', '-f', $auth, 'source', '-'], [['pipe', 'r'], STDOUT, STDERR], $pipes, $home, $env);
     fwrite($pipes[0], "add :$id . " . bin2hex(random_bytes(16)) . "\n");
     fclose($pipes[0]);
     ensure(proc_close($proc) === 0, 'Cannot set display authorization');
     $x = proc_open([getenv('SURFACE_TEST_XVFB') ?: 'Xvfb', ":$id", '-screen', '0', '800x600x24',
-        '-auth', $auth, '-nolisten', 'tcp', '-noreset'], [STDIN, STDOUT, STDERR], $pipes, $home, $env);
+        '-auth', $auth, '-nolisten', 'tcp', '-noreset', '-extension', 'GLX'], [STDIN, STDOUT, STDERR], $pipes, $home, $env);
     try {
         until(fn() => file_exists("/tmp/.X11-unix/X$id") && proc_get_status($x)['running'], 'Private display', 6);
         fclose($lock);

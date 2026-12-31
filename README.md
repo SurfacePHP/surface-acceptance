@@ -8,8 +8,10 @@ These snapshots are for testing only. They do not publish Composer packages or S
 * `sources.json` records the 505 original file hashes. `ci/inventory.php` pins one subsequent
   change to Windows in-app purchases: reject unsupported operations before WinRT initialization
   and join completed Store workers before returning the result. The inventory also pins changes
-  to five test drivers for TLS rejection, media output, provider settings, Android
-  notification permissions and Lab builds. `baseline.json` identifies the earlier
+  to six test drivers for TLS rejection, media output, provider settings, Android
+  notification permissions and Lab builds. The Lab checks each packaged Stripe 3DS2
+  certificate against the [original assets](https://github.com/stripe/stripe-android/tree/v23.26.0/3ds2sdk/src/main/assets)
+  and the pinned Maven archive. `baseline.json` identifies the earlier
   catalog. Locally compiled binaries are excluded. Actions builds new libraries, checks the
   ABI and records a separate catalog digest for the hosted run.
 * The [public SDK acceptance](https://github.com/SurfacePHP/surface/actions/runs/52964365154)
