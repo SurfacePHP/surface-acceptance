@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   access:
-    if: github.repository_id == '1519477048' && github.event.repository.private
+    if: github.repository_id == '1519477048' && !github.event.repository.private && github.ref == 'refs/heads/ci/v1-integration'
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
