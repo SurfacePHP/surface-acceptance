@@ -1,0 +1,38 @@
+name: Compare Windows build metadata
+on:
+  push:
+    branches: [ci/v1-integration]
+    paths: ['.github/workflows/compare.yml', 'evidence/windows.php']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/v1-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the input trees and fetch both original archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          git diff --exit-code 8f16cf12c0184e5b3a2a816f2d1835b4aa923f7c 3b9af8d6312f42e62f6cdd5091d098793e67de6e -- .surface/dev-plugins .github/workflows/native.yml ci/native.sh
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18333170395/zip" > first.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18339551154/zip" > second.zip
+          echo '1632fff90a5440c2fefa7526cb257ff8354ccab6eeb328021d61ff92bf30c262  first.zip' | sha256sum -c -
+          echo '3dd326e9505b308ddb23e56fb3165ddd9a8eb7b7cbc79dff8c0806ccf7d8ef82  second.zip' | sha256sum -c -
+      - name: Locate differing bytes without running or modifying any library
+        run: |
+          set -euo pipefail
+          for folder in first second; do
+            unzip -q "$folder.zip" -d "$folder/native"
+            (cd "$folder" && sha256sum --strict -c native/windows.sha256)
+          done
+          php evidence/windows.php
