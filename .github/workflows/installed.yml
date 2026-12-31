@@ -1,27 +1,35 @@
 name: Installed plugin acceptance
 on:
   workflow_dispatch:
-  push:
-    branches: [ci/v1-integration]
-    paths: ['.github/workflows/installed.yml', 'ci/**', '.surface/v1/private/**']
+    inputs:
+      confirmation:
+        description: RC.7 confirmation artifact ID
+        type: string
+        required: true
+      digest:
+        description: SHA-256 of the confirmation ZIP
+        type: string
+        required: true
 permissions:
   actions: read
   contents: read
 env:
   TZ: UTC
-  V1_RC: integration
-  SDK_SHA: b56b2f6223578cdedd7217a1212dbe4ea1cadd62
-  SDK_TREE: 31aeddf0af85e50ce2a2d057a1be8098863c8720
+  V1_RC: '7'
+  SDK_SHA: 1ca4312a69437faea96267d8e4ee6148bde33ff9
+  SDK_TREE: 2bc4e12ea7a74a0fefc1b0fc4a6d16b473f23d85
   NATIVE_RUN: '52970976938'
   NATIVE_SHA: 8f16cf12c0184e5b3a2a816f2d1835b4aa923f7c
 jobs:
   catalog:
-    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/v1-integration'
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/rc/1.0.0-rc.7'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     outputs:
       pin: ${{ steps.pack.outputs.pin }}
       archive: ${{ steps.pack.outputs.archive }}
+      kit: ${{ steps.inputs.outputs.kit }}
+      digest: ${{ steps.inputs.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -39,8 +47,11 @@ jobs:
           coverage: none
           extensions: zip, mbstring
       - name: Check native producers and public SDK confirmation
+        id: inputs
         env:
           GH_TOKEN: ${{ github.token }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          DIGEST: ${{ inputs.digest }}
         run: bash ci/inputs.sh
       - name: Rebuild 16 packages and check all 20 library hashes
         id: pack
@@ -51,7 +62,7 @@ jobs:
           php ci/permissions.php
           php -d date.timezone=UTC upstream/scripts/package-catalog.php extra/catalog --additional .surface/v1/private/components.json --cache native
           php ci/catalog.php
-          echo 'fb17d6878738ed7d3c8e6596481a1323d1bf20cddf3b7d6176218166ec796513  extra/catalog/catalog.json' | sha256sum -c -
+          echo '68e9521e1ffa1c5a260a94f331caadbaa8a3deaf0bec2e3105383c2bfdf74ed5  extra/catalog/catalog.json' | sha256sum -c -
           tar -cf extra.tar extra
           echo "pin=$(sha256sum extra/catalog/catalog.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "archive=$(sha256sum extra.tar | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -95,17 +106,20 @@ jobs:
       - name: Fetch exact SDK or clean installation kit
         env:
           GH_TOKEN: ${{ github.token }}
+          KIT_ID: ${{ needs.catalog.outputs.kit }}
+          KIT_DIGEST: ${{ needs.catalog.outputs.digest }}
         run: |
           set -euo pipefail
           test "$(git -C upstream rev-parse HEAD)" = "$SDK_SHA"
           test "$(git -C upstream rev-parse HEAD^{tree})" = "$SDK_TREE"
           test "$RUNNER_ENVIRONMENT" = github-hosted
-          id=18324927982
-          digest=61ca26983b4b907cef25d6e16c75abc20d70ce943941054828610c932aa302d1
+          id=18345794271
+          digest=b7fb05897cc7b5836b856ffbf9abf1eafa71007e7980aceab566275ce1d44281
           if [[ "$SUITE" == kit ]]; then
-            id=18329281637
-            digest=5845f456564558fb7f15b608f6fcaf64d38555e01a022732157b5858921b1954
+            id="$KIT_ID"
+            digest="$KIT_DIGEST"
           fi
+          [[ $id =~ ^[1-9][0-9]{9,12}$ && $digest =~ ^[0-9a-f]{64}$ ]]
           gh api "repos/SurfacePHP/surface/actions/artifacts/$id/zip" > candidate.zip
           echo "$digest  candidate.zip" | sha256sum -c -
       - name: Provision disposable runner

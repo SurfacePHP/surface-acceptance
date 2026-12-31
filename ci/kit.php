@@ -2,12 +2,12 @@
 declare(strict_types=1);
 
 require 'scripts/rc-kit.php';
-$base = 'SurfacePHP-plugins-integration-' . getenv('SDK_SHA') . '-linux-x64';
+$base = 'SurfacePHP-plugins-1.0.0-rc.7-linux-x64';
 $entries = iterator_to_array(filesIn($argv[1]));
 $rate = new RcStream();
 $hashes = rcKitHashes($entries, $rate);
 ensure(count($entries) === 46 && $hashes['catalog/catalog.json'] === getenv('CATALOG')
-    && file_get_contents($entries['INTEGRATION-ONLY.txt']) === 'Test build ' . getenv('SDK_SHA') . ". Do not distribute or use for updates.\n",
+    && file_get_contents($entries['TEST-ONLY.txt']) === 'Test build ' . getenv('SDK_SHA') . ". Do not distribute or use for updates.\n",
     'Incomplete supplemental kit');
 $entries['SHA256SUMS'] = new RcKitText(rcKitSums($hashes));
 $work = getenv('RUNNER_TEMP');

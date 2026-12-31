@@ -27,6 +27,30 @@ for os in linux windows; do
   unzip -qn "$os.zip" -d native
   sha256sum --strict -c "native/$os.sha256"
 done
-gh api repos/SurfacePHP/surface/actions/artifacts/18330011791/zip > confirmation.zip
-echo '59dfeb824a291f96ba01ae8d00263bf0c5069273ac49a8863e2ff4d841bab3f8  confirmation.zip' | sha256sum -c -
-unzip -p confirmation.zip confirmation.json | sha256sum | grep '^0e97f5893c6bf0514a5f3ec5d4a72e0ae38fe24a1e57e7dc1f3ad4355227e715 '
+test "$(git rev-parse HEAD:.surface/dev-plugins)" = 54bbf983443b6b85c6b5d59bccb4cec517b31962
+[[ $CONFIRMATION =~ ^[1-9][0-9]{9,12}$ && $DIGEST =~ ^[a-f0-9]{64}$ ]]
+public=repos/SurfacePHP/surface/actions
+gh api "$public/artifacts/$CONFIRMATION" > metadata.json
+jq -e '.workflow_run.head_sha==env.SDK_SHA and .expired==false and .digest=="sha256:"+env.DIGEST and
+  (.name|startswith("confirmed-"+env.SDK_SHA+"-"))' metadata.json
+run=$(jq -er .workflow_run.id metadata.json)
+gh api "$public/runs/$run" | jq -e '.head_sha==env.SDK_SHA and .head_branch=="ci/rc/1.0.0-rc.7" and
+  .head_repository.full_name=="SurfacePHP/surface" and .path==".github/workflows/desktop-probes.yml" and
+  .event=="workflow_dispatch" and .conclusion=="success"'
+gh api "$public/artifacts/$CONFIRMATION/zip" > confirmation.zip
+echo "$DIGEST  confirmation.zip" | sha256sum -c -
+unzip -p confirmation.zip confirmation.json > confirmation.json
+jq -e '.source.sha==env.SDK_SHA and .source.tree==env.SDK_TREE and .source.version=="1.0.0-rc.7" and
+  .pins.sha==env.SDK_SHA and .pins.tree==env.SDK_TREE and .pins.sdk==53000085652 and
+  .pins.php==53000085536 and .pins.plugins==53000085527 and .pins.go==53005270589 and
+  .pins.web==53000107858 and .pins.profiles==53007022339 and
+  .pins.catalog=="62f81f1c37ce347ebc5d8cf93dbe6062ce469048be50e2fe31b7492e2ddbc2e6" and
+  (.results|keys)==["linux-x64","macos-arm64","windows-x64"]' confirmation.json
+kit=$(jq -er '.results["linux-x64"].origin.artifact.id' confirmation.json)
+digest=$(jq -er '.results["linux-x64"].origin.artifact.digest|ltrimstr("sha256:")' confirmation.json)
+[[ $kit =~ ^[1-9][0-9]{9,12}$ && $digest =~ ^[a-f0-9]{64}$ ]]
+echo "kit=$kit" >> "$GITHUB_OUTPUT"
+echo "digest=$digest" >> "$GITHUB_OUTPUT"
+gh api "$public/artifacts/18345794271" | jq -e '.workflow_run.head_sha==env.SDK_SHA and
+  .workflow_run.id==53000085652 and .name=="linux-sdk" and .expired==false and
+  .digest=="sha256:b7fb05897cc7b5836b856ffbf9abf1eafa71007e7980aceab566275ce1d44281"'

@@ -5,9 +5,14 @@ require 'upstream/scripts/rc-archive.php';
 require 'upstream/scripts/package-catalog.php';
 $pins = readJson('baseline.json');
 $catalog = readJson('extra/catalog/catalog.json');
-ensure($pins->source->revision === getenv('SDK_SHA') && $pins->source->tree === getenv('SDK_TREE')
+ensure($pins->source->revision === 'b56b2f6223578cdedd7217a1212dbe4ea1cadd62'
+    && $pins->source->tree === '31aeddf0af85e50ce2a2d057a1be8098863c8720'
     && $pins->distributable === false && $pins->channel === 'integration'
-    && $pins->sdk === $catalog->sdk && count((array) $catalog->packages) === 16, 'Unexpected inputs');
+    && $pins->sdk === '1.0.0-rc.6' && $catalog->sdk === '1.0.0-rc.7'
+    && count((array) $catalog->packages) === 16, 'Unexpected inputs');
+$pins->source = ['revision' => getenv('SDK_SHA'), 'tree' => getenv('SDK_TREE')];
+$pins->channel = 'prerelease';
+$pins->sdk = $catalog->sdk;
 $libraries = [];
 foreach (readJson('sources.json')->components as $source) {
     if ($source->directory === '.surface/v1/private') continue;
@@ -52,10 +57,13 @@ foreach (readJson('sources.json')->components as $source) {
 ksort($libraries);
 ensure(count($libraries) === 20 && rcInventory('extra/catalog/native', new RcStream()) === $libraries,
     'Incomplete library inventory');
-$pins->scope = 'Hosted integration tests only';
+$pins->scope = 'Hosted RC.7 tests only';
 $pins->baselineCatalog = $pins->catalogSha256;
 $pins->catalogSha256 = hash_file('sha256', 'extra/catalog/catalog.json');
 $pins->nativeRun = getenv('NATIVE_RUN');
 $pins->nativeRevision = getenv('NATIVE_SHA');
+$confirmation = readJson('confirmation.json');
+$pins->confirmation = hash_file('sha256', 'confirmation.json');
+$pins->linuxKit = $confirmation->results->{'linux-x64'}->origin->artifact;
 writeJson('extra/versions.json', $pins);
 echo "PASS 15 unchanged ZIPs, one checked Store fix, 20 hosted libraries: $pins->catalogSha256\n";

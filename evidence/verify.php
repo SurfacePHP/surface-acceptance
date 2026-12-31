@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-const SDK = 'b56b2f6223578cdedd7217a1212dbe4ea1cadd62';
-const TREE = '31aeddf0af85e50ce2a2d057a1be8098863c8720';
-const CATALOG = 'fb17d6878738ed7d3c8e6596481a1323d1bf20cddf3b7d6176218166ec796513';
+const SDK = '1ca4312a69437faea96267d8e4ee6148bde33ff9';
+const TREE = '2bc4e12ea7a74a0fefc1b0fc4a6d16b473f23d85';
+const CATALOG = '68e9521e1ffa1c5a260a94f331caadbaa8a3deaf0bec2e3105383c2bfdf74ed5';
 const NATIVE = '8f16cf12c0184e5b3a2a816f2d1835b4aa923f7c';
 const PLUGIN_TREE = '54bbf983443b6b85c6b5d59bccb4cec517b31962';
 const STORE_ZIP = '68783263a44e247731ef05d8026c0971995707712e7c2f2b556244f2ed8b7121';
@@ -63,7 +63,10 @@ function catalogProof(ZipArchive $zip, array $versions): array
     check(hash('sha256', $index) === CATALOG, 'Different catalog');
     $catalog = json_decode($index, flags: JSON_THROW_ON_ERROR);
     $pins = json_decode($archive['extra/versions.json']->getContent(), flags: JSON_THROW_ON_ERROR);
-    check($catalog->sdk === $pins->sdk && $pins->sdk === '1.0.0-rc.6' && $pins->catalogSha256 === CATALOG
+    check($catalog->sdk === $pins->sdk && $pins->sdk === '1.0.0-rc.7' && $pins->catalogSha256 === CATALOG
+        && $pins->source->tree === TREE && $pins->channel === 'prerelease'
+        && preg_match('/^[a-f0-9]{64}$/D', $pins->confirmation)
+        && preg_match('/^sha256:[a-f0-9]{64}$/D', $pins->linuxKit->digest)
         && $pins->storeFix === STORE_ZIP && $pins->nativeRevision === NATIVE && $pins->source->revision === SDK
         && $pins->distributable === false && (array) $pins->packages === $versions, 'Wrong catalog metadata');
     $sources = json_decode(file_get_contents('sources.json'), flags: JSON_THROW_ON_ERROR);
@@ -95,14 +98,15 @@ function catalogProof(ZipArchive $zip, array $versions): array
     check(count($hashes) === 16 && count($native) === 20 && count((array) $catalog->packages) === 16
         && iterator_count(new RecursiveIteratorIterator($archive)) === 38, 'Wrong catalog inventory');
     echo "PASS: 16 package archives, 20 libraries and Windows Store source\n";
-    return ['tree' => PLUGIN_TREE, 'storeSource' => STORE_SOURCE, 'archives' => $hashes, 'libraries' => $native];
+    return ['tree' => PLUGIN_TREE, 'storeSource' => STORE_SOURCE, 'archives' => $hashes, 'libraries' => $native,
+        'confirmation' => $pins->confirmation, 'linuxKit' => $pins->linuxKit];
 }
 
 $run = (int) getenv('INSTALLED');
 $revision = getenv('REVISION');
 $origin = api("runs/$run");
-check($origin->head_sha === $revision && $origin->head_branch === 'ci/v1-integration'
-    && $origin->path === '.github/workflows/installed.yml' && $origin->event === 'push'
+check($origin->head_sha === $revision && $origin->head_branch === 'ci/rc/1.0.0-rc.7'
+    && $origin->path === '.github/workflows/installed.yml' && $origin->event === 'workflow_dispatch'
     && $origin->head_repository->id === 1519477048 && $origin->conclusion === 'success', 'Wrong installer run');
 $uploads = api("runs/$run/artifacts?per_page=100");
 // GitHub gives previously successful jobs new IDs on partial reruns. Only a
@@ -173,12 +177,13 @@ foreach ($executions as $job) {
     check($id->suite === $suite && $id->workflow === $revision && $id->run === (string) $run
         && $id->attempt === (string) $job->run_attempt && $id->source->revision === SDK && $id->source->tree === TREE
         && $id->nativeRevision === NATIVE && $id->nativeRun === '52970976938' && $id->catalogSha256 === CATALOG
-        && $id->storeFix === STORE_ZIP && $id->channel === 'integration'
+        && $id->storeFix === STORE_ZIP && $id->channel === 'prerelease' && $id->sdk === '1.0.0-rc.7'
+        && $id->confirmation === $proof['plugins']['confirmation'] && $id->linuxKit == $proof['plugins']['linuxKit']
         && $id->distributable === false && (array) $id->packages === $versions, "Mixed inputs: $suite");
     $row = ['job' => $job->id, 'attempt' => $job->run_attempt, 'artifact' => $artifact->id, 'digest' => $artifact->digest];
     if ($suite === 'kit') {
         $kit = readEntry($zip, 'kit/report.json');
-        check($kit->files === 47 && $kit->name === 'SurfacePHP-plugins-integration-' . SDK . '-linux-x64.zip', 'Wrong kit');
+        check($kit->files === 47 && $kit->name === 'SurfacePHP-plugins-1.0.0-rc.7-linux-x64.zip', 'Wrong kit');
         foreach (['combined' => 100, 'sqlite' => 1] as $group => $selected) {
             $result = readEntry($zip, "$group/results.json");
             check((array) $result->counts === ['PASS' => 6] && $result->tests->install->selected === $selected
@@ -194,7 +199,7 @@ foreach ($executions as $job) {
         $result = readEntry($zip, "$suite/results.json");
         $sdkHash ??= $result->sdk;
         check($result->revision === SDK && $result->sdk === $sdkHash && $result->catalog === CATALOG
-            && $result->distributable === false && $result->channel === 'integration' && $result->version === $id->sdk
+            && $result->distributable === false && $result->channel === 'prerelease' && $result->version === $id->sdk
             && $result->runnerSha256 === hash_file('sha256', '.surface/v1/private/acceptance.php')
             && $result->probeSha256 === hash_file('sha256', '.surface/v1/private/probe.php'), "Driver mismatch: $suite");
         $expected = match ($suite) {
