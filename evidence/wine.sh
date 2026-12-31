@@ -12,7 +12,7 @@ if ! php upstream/tests/windows-wine.php "$PWD/runtime" "$PWD/report" \
     --redist "$PWD/redist.exe" --portable --additional "$PWD/extra/catalog" \
     --example "$driver/runtime/transactions" --abi-extra "$driver/wine-abi.php"; then
   for key in $(jq -r '.commands | to_entries[] | select(.value.status=="FAIL") | .key' report/results.json); do
-    tail -8 "report/$key.log" | cut -c1-240
+    grep -iE 'fail|unavailable|error|exception' "report/$key.log" | cut -c1-240 | head -15 || true
   done
   exit 1
 fi
