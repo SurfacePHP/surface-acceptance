@@ -1,0 +1,124 @@
+name: Installed plugin acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/v1-integration]
+    paths: ['.github/workflows/installed.yml', 'ci/installed.sh', 'ci/tools.sh', 'ci/catalog.php', 'ci/kit.sh', 'ci/inputs.sh', 'ci/kit.php']
+permissions:
+  actions: read
+  contents: read
+env:
+  TZ: UTC
+  V1_RC: integration
+  SDK_SHA: b56b2f6223578cdedd7217a1212dbe4ea1cadd62
+  SDK_TREE: 31aeddf0af85e50ce2a2d057a1be8098863c8720
+  NATIVE_RUN: '52970976938'
+  NATIVE_SHA: 8f16cf12c0184e5b3a2a816f2d1835b4aa923f7c
+jobs:
+  catalog:
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/v1-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      pin: ${{ steps.pack.outputs.pin }}
+      archive: ${{ steps.pack.outputs.archive }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SurfacePHP/surface
+          ref: ${{ env.SDK_SHA }}
+          path: upstream
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          coverage: none
+          extensions: zip, mbstring
+      - name: Check native producers and public SDK confirmation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ci/inputs.sh
+      - name: Rebuild 16 packages and check all 20 library hashes
+        id: pack
+        run: |
+          set -euo pipefail
+          for script in ci/*.sh; do bash -n "$script"; done
+          php ci/inventory.php
+          php -d date.timezone=UTC upstream/scripts/package-catalog.php extra/catalog --additional .surface/v1/private/components.json --cache native
+          php ci/catalog.php
+          tar -cf extra.tar extra
+          echo "pin=$(sha256sum extra/catalog/catalog.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "archive=$(sha256sum extra.tar | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: supplemental-${{ github.sha }}-${{ github.run_id }}
+          path: extra.tar
+          if-no-files-found: error
+          retention-days: 14
+  installed:
+    needs: catalog
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [android-lab, android-payments, android-media, android-identity, android-places, android-cloud, android-panels, android-incoming, android-persistence, apple, linux, linux-lab, cross, kit]
+    env:
+      SUITE: ${{ matrix.suite }}
+      CATALOG: ${{ needs.catalog.outputs.pin }}
+      ARCHIVE: ${{ needs.catalog.outputs.archive }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SurfacePHP/surface
+          ref: ${{ env.SDK_SHA }}
+          path: upstream
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: supplemental-${{ github.sha }}-${{ github.run_id }}
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          coverage: none
+          extensions: ffi, zip, mbstring, gd, dom
+          tools: composer:v2
+      - name: Fetch exact SDK or clean installation kit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git -C upstream rev-parse HEAD)" = "$SDK_SHA"
+          test "$(git -C upstream rev-parse HEAD^{tree})" = "$SDK_TREE"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          id=18324927982
+          digest=61ca26983b4b907cef25d6e16c75abc20d70ce943941054828610c932aa302d1
+          if [[ "$SUITE" == kit ]]; then
+            id=18329281637
+            digest=5845f456564558fb7f15b608f6fcaf64d38555e01a022732157b5858921b1954
+          fi
+          gh api "repos/SurfacePHP/surface/actions/artifacts/$id/zip" > candidate.zip
+          echo "$digest  candidate.zip" | sha256sum -c -
+      - name: Provision disposable runner
+        run: bash ci/tools.sh
+      - name: Run without network, capabilities or credentials
+        run: bash ci/installed.sh
+      - name: Retain test summaries
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: observations-${{ matrix.suite }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            reports/identity.json
+            reports/*/results.json
+            reports/*/*/callbacks.json
+            reports/*/report.json
+          if-no-files-found: warn
+          retention-days: 14
