@@ -17,6 +17,9 @@ for input in "${manifests[@]}"; do
   id="${slug//-/_}"
   file="libsurface_plugin_$id.so"
   if [[ $1 == windows ]]; then file="surface_plugin_$id.dll"; fi
+  if [[ $id == in_app_purchases ]]; then
+    cargo test --release --offline --locked --manifest-path "$input" --target-dir target
+  fi
   cargo build --offline --locked --release --manifest-path "$input" --target-dir target
   cp "target/release/$file" "$dest/"
   php -d ffi.enable=1 upstream/tests/package-abi.php "$dest/$file" "$id"

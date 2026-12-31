@@ -12,6 +12,9 @@ foreach (readJson('sources.json')->components as $entry) {
     }
 }
 ensure(count($expected) === 505, 'Incomplete inventory');
+$purchase = '.surface/dev-plugins/in-app-purchases/native/windows/lib.rs';
+ensure($expected[$purchase] === '777564eb599d7a166a7be9f1795c8f9d32122c77260bd6c38dec3669d316ac25', 'Wrong Store baseline');
+$expected[$purchase] = '13a1e574e6697327e8ac06e4a6fd9fad174eaf380664250162882297672358e7';
 foreach (explode("\0", rtrim(shell_exec('git ls-files -z'), "\0")) as $file) {
     ensure(is_file($file) && !is_link($file), "Unexpected entry $file");
     if (str_starts_with($file, '.surface/')) {
