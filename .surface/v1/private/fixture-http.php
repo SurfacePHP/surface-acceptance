@@ -80,8 +80,10 @@ function fixturePending($client, string $home, int $timeout = 21): void
 }
 
 // Each case gets its own child so requests cannot leak into the next case.
-function withFixture($server, string $state, Closure $handle, Closure $action, bool $tls = true): mixed
+function withFixture($server, string $state, Closure $handle, Closure $action, bool $tls = true,
+    bool $expectRejection = false): mixed
 {
+    ensure(!$expectRejection || $tls, 'Certificate rejection requires TLS');
     $pid = pcntl_fork();
     ensure($pid >= 0, 'Cannot start fixture worker');
     if ($pid === 0) {
@@ -102,6 +104,14 @@ function withFixture($server, string $state, Closure $handle, Closure $action, b
                     if ($tls && @stream_socket_enable_crypto($client, true, STREAM_CRYPTO_METHOD_TLS_SERVER) !== true) {
                         continue; // Expected for an untrusted test CA or wrong hostname.
                     }
+                    if ($expectRejection) {
+                        // A client can verify the peer after the server completes its handshake.
+                        // Require EOF before even one byte of HTTP data, including a partial request.
+                        $data = @fread($client, 1);
+                        ensure(($data === '' || $data === false) && feof($client)
+                            && !stream_get_meta_data($client)['timed_out'], 'Expected close before HTTP');
+                        continue;
+                    }
                     $handle($client, ...fixtureRequest($client));
                 } finally {
                     fclose($client);
@@ -109,7 +119,9 @@ function withFixture($server, string $state, Closure $handle, Closure $action, b
             }
         } catch (Throwable $error) {
             $status = 1;
-            file_put_contents("$state.error", $error::class . ':' . basename($error->getFile()) . ':' . $error->getLine());
+            $frame = $error->getTrace()[0] ?? [];
+            file_put_contents("$state.error", $error::class . ':' . basename($error->getFile()) . ':' . $error->getLine()
+                . ' via ' . basename($frame['file'] ?? '') . ':' . ($frame['line'] ?? 0));
         }
         pcntl_exec($status === 0 ? '/usr/bin/true' : '/usr/bin/false', [], []);
         exit(1);

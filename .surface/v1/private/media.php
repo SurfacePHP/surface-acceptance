@@ -215,7 +215,8 @@ function mediaCase($server, string $action, string $home, string $bundle, string
             writeJson($settings, ['ca' => 'invalid']);
         }
         $start = hrtime(true);
-        withFixture($server, "$home/server", mediaHandler($home), fn() => mediaRun($home, $bundle, $action, $log, $env));
+        withFixture($server, "$home/server", mediaHandler($home), fn() => mediaRun($home, $bundle, $action, $log, $env),
+            expectRejection: in_array($action, ['Untrusted', 'Hostname'], true));
         $seconds = round((hrtime(true) - $start) / 1e9, 3);
     } finally {
         file_put_contents($settings, $saved);

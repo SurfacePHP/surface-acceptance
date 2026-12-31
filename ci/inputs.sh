@@ -3,7 +3,7 @@ set -euo pipefail
 test "$RUNNER_ENVIRONMENT" = github-hosted
 test "$(git -C upstream rev-parse HEAD)" = "$SDK_SHA"
 test "$(git -C upstream rev-parse HEAD^{tree})" = "$SDK_TREE"
-git diff --exit-code "$NATIVE_SHA" HEAD -- .surface sources.json baseline.json .gitattributes ci/native.sh ci/inventory.php .github/workflows/native.yml
+git diff --exit-code "$NATIVE_SHA" HEAD -- .surface/dev-plugins sources.json baseline.json .gitattributes ci/native.sh .github/workflows/native.yml
 base="repos/$GITHUB_REPOSITORY/actions"
 if [[ $(gh api "$base/runs/$NATIVE_RUN" --jq .status) != completed ]]; then
   gh run watch "$NATIVE_RUN" --repo "$GITHUB_REPOSITORY" --interval 20 --compact --exit-status

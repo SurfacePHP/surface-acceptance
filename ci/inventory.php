@@ -15,6 +15,14 @@ ensure(count($expected) === 505, 'Incomplete inventory');
 $purchase = '.surface/dev-plugins/in-app-purchases/native/windows/lib.rs';
 ensure($expected[$purchase] === '777564eb599d7a166a7be9f1795c8f9d32122c77260bd6c38dec3669d316ac25', 'Wrong Store baseline');
 $expected[$purchase] = '13a1e574e6697327e8ac06e4a6fd9fad174eaf380664250162882297672358e7';
+foreach ([
+    'fixture-http.php' => '38876312e7f79e27ca996e8c8cb2df288b0a29ffc4fe9d86534c185d672398c7',
+    'media.php' => 'f62be5134dbe446eb5cee85a18662f5ae3ea94cfb8bd9cedba0be4f1b407ffe4',
+    'providers.php' => 'e20d7a3c3e4a56fe8e0ca5933e0d5983e3933900895af75448719c5bbdc574c4',
+    'mobile-services.php' => '827a4c2c7b89c83150aea6047115043c03f9daa8c50d50025f2a8e40705d885a',
+] as $name => $pin) {
+    $expected[".surface/v1/private/$name"] = $pin;
+}
 foreach (explode("\0", rtrim(shell_exec('git ls-files -z'), "\0")) as $file) {
     ensure(is_file($file) && !is_link($file), "Unexpected entry $file");
     if (str_starts_with($file, '.surface/')) {

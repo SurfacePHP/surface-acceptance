@@ -187,7 +187,8 @@ function serviceCase($server, string $bundle, string $home, string $name, array 
         }
         $start = hrtime(true);
         [$exit, $out, $err] = withFixture($server, "$home/server", serviceHandler($home, $name),
-            fn() => testProcess(["$bundle/surface", '--check'], $mode === 'expired' ? 330 : 28, $home, $env, false));
+            fn() => testProcess(["$bundle/surface", '--check'], $mode === 'expired' ? 330 : 28, $home, $env, false),
+            expectRejection: in_array($mode, ['untrusted', 'hostname'], true));
         $seconds = round((hrtime(true) - $start) / 1e9, 3);
     } finally {
         if (is_file($file) || is_link($file)) {

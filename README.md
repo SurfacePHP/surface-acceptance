@@ -7,7 +7,9 @@ These snapshots are for testing only. They do not publish Composer packages or S
   retain their original paths for the SDK tools. The `private` directory name is historical.
 * `sources.json` records the 505 original file hashes. `ci/inventory.php` pins one subsequent
   change to Windows in-app purchases: reject unsupported operations before WinRT initialization
-  and join completed Store workers before returning the result. `baseline.json` identifies the earlier
+  and join completed Store workers before returning the result. The inventory also pins changes
+  to four test drivers for TLS rejection and Android notification permission evidence.
+  `baseline.json` identifies the earlier
   catalog. Locally compiled binaries are excluded. Actions builds new libraries, checks the
   ABI and records a separate catalog digest for the hosted run.
 * The [public SDK acceptance](https://github.com/SurfacePHP/surface/actions/runs/52964365154)

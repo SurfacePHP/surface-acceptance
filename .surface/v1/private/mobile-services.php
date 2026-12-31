@@ -38,11 +38,22 @@ function serviceResult(string $action, array $expected, bool $dismiss = false, i
 
 function cloudPermissionLine(string $dump, bool $granted): string
 {
+    $dump = str_replace("\r\n", "\n", $dump);
+    // Other dumpsys sections (for example domain verification) also have user headings.
+    // Only the package's installed-user section owns runtime permissions.
+    if (preg_match('/^Packages:\h*$/m', $dump)) {
+        ensure(preg_match_all('/^Packages:\h*\n((?:\h[^\n]*\n|\n)*)/m', "$dump\n", $sections) === 1,
+            'Expected a single package section');
+        $dump = $sections[1][0];
+    }
+    preg_match_all('/^\h*(?:Package \[[^\]\n]+\]|User \d+:|runtime permissions:|android\.permission\.POST_NOTIFICATIONS: granted=(?:true|false))/m', $dump, $matched);
+    $summary = implode(' ', array_map('trim', $matched[0]));
     ensure(preg_match_all('/^\h*Package \[([^\]\r\n]+)\]/m', $dump, $packages) === 1
         && $packages[1] === ['dev.surfacephp.cloud']
         && preg_match_all('/^\h*User (\d+):/m', $dump, $users) === 1 && $users[1] === ['0']
-        && preg_match_all('/^\h*android\.permission\.POST_NOTIFICATIONS: granted=([^\r\n]+)$/m', $dump, $lines) === 1,
-        'Expected one notification permission for the test user');
+        && preg_match_all('/^\h*android\.permission\.POST_NOTIFICATIONS: granted=([^\r\n]+)$/m', $dump, $lines) === 1
+        && preg_match('/Package \[dev\.surfacephp\.cloud\] User 0: runtime permissions: android\.permission\.POST_NOTIFICATIONS: granted=(true|false)$/D', $summary),
+        "Expected one notification permission for the test user: $summary");
     $line = trim($lines[0][0]);
     ensure(preg_match('/^android\.permission\.POST_NOTIFICATIONS: granted=(true|false)(?:, flags=\[[^\]]*\])?$/D', $line, $m)
         && ($m[1] === 'true') === $granted, 'Wrong notification permission state');

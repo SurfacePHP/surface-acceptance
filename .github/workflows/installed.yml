@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ci/v1-integration]
-    paths: ['.github/workflows/installed.yml', 'ci/installed.sh', 'ci/tools.sh', 'ci/catalog.php', 'ci/kit.sh', 'ci/inputs.sh', 'ci/kit.php']
+    paths: ['.github/workflows/installed.yml', 'ci/**', '.surface/v1/private/**']
 permissions:
   actions: read
   contents: read
@@ -48,8 +48,10 @@ jobs:
           set -euo pipefail
           for script in ci/*.sh; do bash -n "$script"; done
           php ci/inventory.php
+          php ci/permissions.php
           php -d date.timezone=UTC upstream/scripts/package-catalog.php extra/catalog --additional .surface/v1/private/components.json --cache native
           php ci/catalog.php
+          echo 'fb17d6878738ed7d3c8e6596481a1323d1bf20cddf3b7d6176218166ec796513  extra/catalog/catalog.json' | sha256sum -c -
           tar -cf extra.tar extra
           echo "pin=$(sha256sum extra/catalog/catalog.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "archive=$(sha256sum extra.tar | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -62,7 +64,7 @@ jobs:
   installed:
     needs: catalog
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -107,6 +109,7 @@ jobs:
           gh api "repos/SurfacePHP/surface/actions/artifacts/$id/zip" > candidate.zip
           echo "$digest  candidate.zip" | sha256sum -c -
       - name: Provision disposable runner
+        timeout-minutes: 15
         run: bash ci/tools.sh
       - name: Run without network, capabilities or credentials
         run: bash ci/installed.sh

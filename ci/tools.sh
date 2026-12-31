@@ -85,6 +85,8 @@ if [[ "$SUITE" == android-* ]]; then
       ensure($deps !== [], "Missing dependency graph");
       writeJson($argv[1], array_keys($deps));
     ' "$warm/maven.json"
-    "$RUNNER_TEMP/gradle-8.14.5/bin/gradle" -p "$warm" --max-workers=2 --no-daemon -PsurfaceId=dev.surfacephp.fixture assembleRelease
+    timeout -k 30s 9m "$RUNNER_TEMP/gradle-8.14.5/bin/gradle" -p "$warm" --max-workers=2 --no-daemon \
+      '-Dorg.gradle.jvmargs=-Xmx4096m -XX:ActiveProcessorCount=2 -XX:+ExitOnOutOfMemoryError' \
+      -PsurfaceId=dev.surfacephp.fixture assembleRelease
   fi
 fi

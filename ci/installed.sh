@@ -38,8 +38,14 @@ fi
 mapfile -t packages < <(jq -r '.packages | keys[] | split("/")[1]' "$catalog/catalog.json")
 test "${#packages[@]}" = 16
 diagnose() {
+  for log in "$out"/"$SUITE"/*-*.log; do
+    if [[ -f "$log" ]]; then
+      grep -E '^[a-zA-Z0-9:-]+ FAIL |^surface: |OutOfMemoryError|^FAILURE:|Exception:|^ERROR: ' "$log" |
+        grep -viE 'token|secret|credential|pairing|authorization' | cut -c1-350 | tail -24 || true
+    fi
+  done
   find "$out" -type f -name '*.log' -exec grep -HiE 'error|exception|failed|timed out|surface:|missing|unavailable|expected|fatal' {} + |
-    cut -c1-350 | grep -viE 'token|secret|credential|pairing|authorization' | tail -35 || true
+    cut -c1-350 | grep -viE 'token|secret|credential|pairing|authorization|DRI3|not fatal to the X server' | tail -35 || true
 }
 trap diagnose ERR
 if [[ $SUITE == cross ]]; then
@@ -77,6 +83,7 @@ case "$SUITE" in
     args=(--platform ios --platform macos --installed "$project/vendor/surfacephp" --objc-prefix "$RUNNER_TEMP/objc/prefix")
     expected=2 ;;
   linux)
+    php "$driver/test-services.php"
     args=(--platform linux)
     for slug in sqlite deep-links crash-reporting media-player; do args+=(--package "$slug"); done
     expected=4 ;;
