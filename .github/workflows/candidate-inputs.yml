@@ -1,0 +1,102 @@
+name: Prepare candidate metadata after acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      verification:
+        description: Successful verification run ID
+        required: true
+        type: string
+      digest:
+        description: SHA-256 of verified.json
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prepare:
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/v1-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TZ: UTC
+      SDK: b56b2f6223578cdedd7217a1212dbe4ea1cadd62
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Require successful independent checks on the same sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.verification }}
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          [[ $RUN =~ ^[1-9][0-9]{9,12}$ && $DIGEST =~ ^[a-f0-9]{64}$ ]]
+          base="repos/$GITHUB_REPOSITORY/actions"
+          gh api "$base/runs/$RUN" | jq -e '
+            .head_sha == env.GITHUB_SHA and .head_branch == env.GITHUB_REF_NAME and
+            .path == ".github/workflows/verify.yml" and .event == "workflow_dispatch" and
+            .conclusion == "success" and .head_repository.id == 1519477048'
+          gh run download "$RUN" --pattern 'verified-*' --dir evidence-input
+          mapfile -t files < <(find evidence-input -type f)
+          test "${#files[@]}" = 1
+          test "$(basename "${files[0]}")" = verified.json
+          echo "$DIGEST  ${files[0]}" | sha256sum -c -
+          cp "${files[0]}" verified.json
+          jq -e '.sdk==env.SDK and .verifier==env.GITHUB_SHA and .distributable==false and
+            (.jobs|length)==14 and .plugins.tree=="54bbf983443b6b85c6b5d59bccb4cec517b31962" and
+            .catalog=="fb17d6878738ed7d3c8e6596481a1323d1bf20cddf3b7d6176218166ec796513"' verified.json
+          gh api "$base/runs/52991629465" | jq -e '
+            .head_sha=="7be4cfd74e19dc609bbd8eff430a59c9dcfb1235" and .conclusion=="success"'
+          gh api repos/SurfacePHP/surface/actions/runs/52964365154 | jq -e '
+            .head_sha==env.SDK and .conclusion=="success"'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SurfacePHP/surface
+          ref: ${{ env.SDK }}
+          path: upstream
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          extensions: zip, mbstring
+          coverage: none
+      - name: Calculate version changes on a disposable checkout
+        env:
+          COMPOSER_DISABLE_NETWORK: '1'
+        run: |
+          set -euo pipefail
+          php ci/inventory.php
+          cd upstream
+          test "$(git rev-parse HEAD)" = "$SDK"
+          test "$(git rev-parse HEAD^{tree})" = "$(jq -r .tree ../verified.json)"
+          php ../evidence/candidate-inputs.php
+          php scripts/component-versions.php --write
+          composer --working-dir=apps/surface-go update --lock --no-install --no-plugins --no-scripts --no-interaction --no-audit
+          git show HEAD:apps/surface-go/composer.lock | jq -S 'del(."content-hash")' > ../dependencies.json
+          jq -S 'del(."content-hash")' apps/surface-go/composer.lock | cmp - ../dependencies.json
+          php scripts/component-versions.php
+          git add -u
+          git diff --cached --check
+          test "$(git diff --cached --name-only | wc -l)" = 10
+          php scripts/rc-source.php "ci/rc/$(jq -r .sdk scripts/component-versions.json)"
+          php -l tests/catalog-baseline.php
+          git diff --cached
+          git write-tree
+          php -d date.timezone=UTC scripts/package-catalog.php ../catalog --dev-client tools/local-dev-client
+          php scripts/source-policy.php ../catalog/packages/*.zip
+          cd ..
+          php -d date.timezone=UTC upstream/scripts/package-catalog.php supplemental --additional .surface/v1/private/components.json
+          php upstream/scripts/source-policy.php supplemental/packages/*.zip
+          jq -e --slurpfile proof verified.json '
+            (.packages|length)==16 and all(.packages|to_entries[]; .value.sha256==$proof[0].plugins.archives[.key])' supplemental/catalog.json
+          php -r '
+            $index=json_decode(file_get_contents("catalog/catalog.json"), flags: JSON_THROW_ON_ERROR);
+            if (count((array)$index->packages)!==85) exit(1);
+            $index->sdk="1.0.0-rc.6";
+            echo json_encode($index, JSON_THROW_ON_ERROR|JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE), "\n";
+          ' > historical.json
+          echo 'e356f6522c1ac3e4d6cb8d5d2e85a5ef7145b5da1af886cd0dc1ab4e807251fa  historical.json' | sha256sum -c -
