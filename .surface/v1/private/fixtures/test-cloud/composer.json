@@ -1,0 +1,13 @@
+{
+    "name": "fixture/test-cloud",
+    "type": "library",
+    "require": { "php": "^8.4", "surfacephp/surface": ">=1.0.0-rc.1 <2.0" },
+    "extra": {
+        "surfacephp": {
+            "plugin": "test_cloud",
+            "abi": 1,
+            "desktopPlatforms": [],
+            "android": { "class": "dev.surfacephp.plugins.firebase.TestCloud", "sources": "android" }
+        }
+    }
+}

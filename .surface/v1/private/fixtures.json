@@ -1,0 +1,24 @@
+{
+    "ios": {
+        "SURFACE_SHARE_TARGET_GROUP": "group.dev.surfacephp.fixture.share",
+        "SURFACE_WIDGETS_GROUP": "group.dev.surfacephp.fixture.widgets"
+    },
+    "android": {
+        "firebase": {
+            "command": "firebase-config",
+            "input": {
+                "project_info": {
+                    "project_number": "123456789012",
+                    "project_id": "fixture-project"
+                },
+                "client": [{
+                    "client_info": {
+                        "android_client_info": {"package_name": "%APPLICATION_ID%"},
+                        "mobilesdk_app_id": "1:123456789012:android:0123456789abcdef"
+                    },
+                    "api_key": [{"current_key": "fixture-key"}]
+                }]
+            }
+        }
+    }
+}

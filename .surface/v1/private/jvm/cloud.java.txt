@@ -1,0 +1,99 @@
+// fixture android.Manifest
+class Manifest {
+    public static class permission {
+        public static final String POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS";
+    }
+}
+// fixture android.content.pm.PackageManager
+class PackageManager { public static final int PERMISSION_GRANTED = 0; }
+// fixture android.os.Build
+class Build { public static class VERSION { public static int SDK_INT = 35; } }
+// fixture com.google.firebase.messaging.FirebaseMessagingService
+class FirebaseMessagingService extends Context {
+    public void onNewToken(String token) {}
+    public void onDeletedMessages() {}
+    public void onMessageReceived(RemoteMessage message) {}
+}
+// fixture com.google.firebase.messaging.RemoteMessage
+class RemoteMessage {
+    final String id;
+    public RemoteMessage(String id) { this.id = id; }
+    public String getMessageId() { return id; }
+    public long getSentTime() { return 1700000000000L; }
+    public Map<String, String> getData() { return Collections.singletonMap("sample", "test"); }
+    public Notification getNotification() { return new Notification(); }
+    public static class Notification {
+        public String getTitle() { return "Example"; }
+        public String getBody() { return "One item"; }
+    }
+}
+// fixture com.google.firebase.messaging.FirebaseMessaging
+class FirebaseMessaging {
+    public static Task<String> registration;
+    public static Task<Void> deletion;
+    public static boolean enabled, fail, failChange;
+    public static FirebaseMessaging getInstance() {
+        if (fail) throw new IllegalStateException();
+        return new FirebaseMessaging();
+    }
+    public Task<String> getToken() { return registration = new Task<>(); }
+    public Task<Void> deleteToken() { return deletion = new Task<>(); }
+    public boolean isAutoInitEnabled() { return enabled; }
+    public void setAutoInitEnabled(boolean change) {
+        if (failChange) throw new IllegalStateException();
+        enabled = change;
+    }
+}
+// fixture io.sentry.SentryLevel
+enum SentryLevel { ERROR }
+// fixture io.sentry.protocol.SentryId
+class SentryId {
+    public static final SentryId EMPTY_ID = new SentryId("00000000000000000000000000000000");
+    private final String id;
+    public SentryId(String id) { this.id = id; }
+    public String toString() { return id; }
+}
+// fixture io.sentry.Sentry
+class Sentry {
+    public static boolean enabled, empty;
+    public static int calls, closes;
+    public static String message;
+    public static boolean isEnabled() { return enabled; }
+    public static void close() { enabled = false; ++closes; }
+    public static io.sentry.protocol.SentryId captureMessage(String text, SentryLevel level) {
+        assert enabled && level == SentryLevel.ERROR;
+        message = text;
+        ++calls;
+        return empty ? io.sentry.protocol.SentryId.EMPTY_ID
+            : new io.sentry.protocol.SentryId("1234567890abcdef1234567890abcdef");
+    }
+}
+// fixture io.sentry.android.core.SentryAndroid
+class SentryAndroid {
+    public static boolean refuse;
+    public static int starts;
+    public static String dsn;
+    public static void init(Context context, Consumer<Options> configure) {
+        ++starts;
+        Options options = new Options();
+        configure.accept(options);
+        assert !options.pii && !options.view && !options.screen && options.ndk && options.drop;
+        io.sentry.Sentry.enabled = !refuse;
+    }
+    public static class Options {
+        boolean pii = true, view = true, screen = true, drop, ndk;
+        public void setDsn(String value) { dsn = value; }
+        public void setSendDefaultPii(boolean value) { pii = value; }
+        public void setEnableNdk(boolean value) { ndk = value; }
+        public void setAttachScreenshot(boolean value) { screen = value; }
+        public void setAttachViewHierarchy(boolean value) { view = value; }
+        public void setBeforeBreadcrumb(java.util.function.BiFunction<Object, Object, Object> filter) {
+            drop = filter.apply("synthetic", new Object()) == null;
+        }
+        public void setEnableAutoSessionTracking(boolean value) { assert !value; }
+        public void setSendClientReports(boolean value) { assert !value; }
+        public void setShutdownTimeoutMillis(long value) { assert value > 0 && value <= 2000; }
+        public void setConnectionTimeoutMillis(int value) { assert value > 0 && value <= 15000; }
+        public void setReadTimeoutMillis(int value) { assert value > 0 && value <= 15000; }
+    }
+}

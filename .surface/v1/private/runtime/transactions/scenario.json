@@ -1,0 +1,4 @@
+{
+    "packages": ["sqlite", "offline-sync"],
+    "actions": ["Write", "Retry", "Read", "Cleanup"]
+}

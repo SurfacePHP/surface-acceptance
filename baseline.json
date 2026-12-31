@@ -1,0 +1,30 @@
+{
+    "sdk": "1.0.0-rc.6",
+    "target": "1.0.0",
+    "catalogSha256": "bca94577eddff38af6ff7456bc1be30afb3556c54c0939fc87fbb2a84e306a71",
+    "channel": "integration",
+    "distributable": false,
+    "source": {
+        "revision": "b56b2f6223578cdedd7217a1212dbe4ea1cadd62",
+        "tree": "31aeddf0af85e50ce2a2d057a1be8098863c8720"
+    },
+    "scope": "Internal snapshot. Private profile migration incomplete. Not for distribution.",
+    "packages": {
+        "surfacephp/crash-reporting": "1.0.0-rc.2",
+        "surfacephp/deep-links": "1.0.0-rc.2",
+        "surfacephp/document-scanner": "1.0.0-rc.2",
+        "surfacephp/firebase": "1.0.0-rc.2",
+        "surfacephp/geofencing": "1.0.0-rc.2",
+        "surfacephp/in-app-purchases": "1.0.0-rc.2",
+        "surfacephp/live-activities": "1.0.0-rc.2",
+        "surfacephp/media-pipeline": "1.0.0-rc.2",
+        "surfacephp/media-player": "1.0.0-rc.2",
+        "surfacephp/offline-sync": "1.0.0-rc.2",
+        "surfacephp/passkeys": "1.0.0-rc.2",
+        "surfacephp/share-target": "1.0.0-rc.2",
+        "surfacephp/social-auth": "1.0.0-rc.2",
+        "surfacephp/sqlite": "1.0.0-rc.2",
+        "surfacephp/stripe": "1.0.0-rc.2",
+        "surfacephp/widgets": "1.0.0-rc.2"
+    }
+}

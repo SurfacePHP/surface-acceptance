@@ -1,0 +1,55 @@
+name: Build supplemental plugins
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/v1-integration]
+    paths: ['.surface/**', 'sources.json', 'baseline.json', '.github/workflows/native.yml', 'ci/native.sh', 'ci/inventory.php', '.gitattributes']
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/v1-integration'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, target: linux}
+          - {os: windows-2022, target: windows}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SurfacePHP/surface
+          ref: b56b2f6223578cdedd7217a1212dbe4ea1cadd62
+          path: upstream
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          extensions: ffi, zip, mbstring
+          coverage: none
+      - name: Verify sources, fixtures and nested archives
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git -C upstream rev-parse HEAD^{tree})" = 31aeddf0af85e50ce2a2d057a1be8098863c8720
+          php ci/inventory.php
+          bash -n ci/native.sh
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libfido2-dev libsqlite3-dev libssl-dev
+      - name: Build locked libraries and exercise ABI
+        run: bash ci/native.sh "${{ matrix.target }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-${{ matrix.target }}-${{ github.sha }}
+          path: native/
+          if-no-files-found: error
+          retention-days: 14

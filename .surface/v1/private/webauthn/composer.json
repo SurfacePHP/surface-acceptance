@@ -1,0 +1,14 @@
+{
+    "name": "surface-lab/credential-verifier",
+    "description": "Host-side passkey verification for the local USB preview",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.4",
+        "web-auth/webauthn-lib": "5.3.19"
+    },
+    "config": {
+        "allow-plugins": false,
+        "sort-packages": true
+    }
+}

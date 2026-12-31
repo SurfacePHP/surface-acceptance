@@ -1,0 +1,6 @@
+/firebase-config.aar
+/google-services.json
+/vendor/
+/composer.lock
+/target/
+/.phpunit.cache/

@@ -1,0 +1,18 @@
+{
+  ".surface/dev-plugins/crash-reporting": "1.0.0-rc.2",
+  ".surface/dev-plugins/deep-links": "1.0.0-rc.2",
+  ".surface/dev-plugins/document-scanner": "1.0.0-rc.2",
+  ".surface/dev-plugins/firebase": "1.0.0-rc.2",
+  ".surface/dev-plugins/geofencing": "1.0.0-rc.2",
+  ".surface/dev-plugins/in-app-purchases": "1.0.0-rc.2",
+  ".surface/dev-plugins/live-activities": "1.0.0-rc.2",
+  ".surface/dev-plugins/media-pipeline": "1.0.0-rc.2",
+  ".surface/dev-plugins/media-player": "1.0.0-rc.2",
+  ".surface/dev-plugins/offline-sync": "1.0.0-rc.2",
+  ".surface/dev-plugins/passkeys": "1.0.0-rc.2",
+  ".surface/dev-plugins/share-target": "1.0.0-rc.2",
+  ".surface/dev-plugins/social-auth": "1.0.0-rc.2",
+  ".surface/dev-plugins/sqlite": "1.0.0-rc.2",
+  ".surface/dev-plugins/stripe": "1.0.0-rc.2",
+  ".surface/dev-plugins/widgets": "1.0.0-rc.2"
+}

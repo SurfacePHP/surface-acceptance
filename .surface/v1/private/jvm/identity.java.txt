@@ -1,0 +1,101 @@
+// fixture androidx.credentials.Credential
+class Credential {
+    final Object data;
+    final String type;
+    public Credential(String type, Object data) { this.type = type; this.data = data; }
+    public String getType() { return type; }
+    public Object getData() { return data; }
+}
+// fixture androidx.credentials.PublicKeyCredential
+class PublicKeyCredential extends Credential {
+    public PublicKeyCredential(String json) { super("public-key", json); }
+    public String getAuthenticationResponseJson() { return (String) data; }
+}
+// fixture androidx.credentials.CreateCredentialResponse
+class CreateCredentialResponse {}
+// fixture androidx.credentials.CreatePublicKeyCredentialResponse
+class CreatePublicKeyCredentialResponse extends CreateCredentialResponse {
+    final String json;
+    public CreatePublicKeyCredentialResponse(String value) { json = value; }
+    public String getRegistrationResponseJson() { return json; }
+}
+// fixture androidx.credentials.CreatePublicKeyCredentialRequest
+class CreatePublicKeyCredentialRequest {
+    public final String json;
+    public CreatePublicKeyCredentialRequest(String value) { json = value; }
+}
+// fixture androidx.credentials.GetPublicKeyCredentialOption
+class GetPublicKeyCredentialOption {
+    public final String json;
+    public GetPublicKeyCredentialOption(String value) { json = value; }
+}
+// fixture androidx.credentials.GetCredentialResponse
+class GetCredentialResponse {
+    final Credential credential;
+    public GetCredentialResponse(Credential value) { credential = value; }
+    public Credential getCredential() { return credential; }
+}
+// fixture androidx.credentials.GetCredentialRequest
+class GetCredentialRequest {
+    public Object option;
+    public static class Builder {
+        final GetCredentialRequest value = new GetCredentialRequest();
+        public Builder addCredentialOption(Object option) { value.option = option; return this; }
+        public GetCredentialRequest build() { return value; }
+    }
+}
+// fixture androidx.credentials.CredentialManagerCallback
+interface CredentialManagerCallback<R, E> { void onResult(R result); void onError(E error); }
+// fixture androidx.credentials.CredentialManager
+class CredentialManager {
+    public static boolean fail;
+    public static Object request;
+    public static CancellationSignal signal;
+    public static CredentialManagerCallback<CreateCredentialResponse, CreateCredentialException> create;
+    public static CredentialManagerCallback<GetCredentialResponse, GetCredentialException> get;
+    public static CredentialManager create(Context c) {
+        if (fail) throw new IllegalStateException();
+        return new CredentialManager();
+    }
+    public void createCredentialAsync(Activity host, CreatePublicKeyCredentialRequest args,
+            CancellationSignal s, java.util.concurrent.Executor executor,
+            CredentialManagerCallback<CreateCredentialResponse, CreateCredentialException> callback) {
+        signal = s; create = callback; request = args;
+    }
+    public void getCredentialAsync(Activity host, GetCredentialRequest args,
+            CancellationSignal s, java.util.concurrent.Executor executor,
+            CredentialManagerCallback<GetCredentialResponse, GetCredentialException> callback) {
+        signal = s; get = callback; request = args.option;
+    }
+}
+// fixture com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+class GetSignInWithGoogleOption {
+    public String client, nonce;
+    public static class Builder {
+        final GetSignInWithGoogleOption option = new GetSignInWithGoogleOption();
+        public Builder(String client) { option.client = client; }
+        public Builder setNonce(String nonce) { option.nonce = nonce; return this; }
+        public GetSignInWithGoogleOption build() { return option; }
+    }
+}
+// fixture com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+class GoogleIdTokenCredential {
+    public static final String TYPE_GOOGLE_ID_TOKEN_CREDENTIAL = "test-google";
+    final String token;
+    private GoogleIdTokenCredential(String token) { this.token = token; }
+    public static GoogleIdTokenCredential createFrom(Object data) {
+        if (!(data instanceof String)) throw new IllegalArgumentException();
+        return new GoogleIdTokenCredential((String)data);
+    }
+    public String getIdToken() { return token; }
+}
+// fixture androidx.credentials.exceptions.CreateCredentialException
+class CreateCredentialException extends Exception {}
+// fixture androidx.credentials.exceptions.CreateCredentialCancellationException
+class CreateCredentialCancellationException extends CreateCredentialException {}
+// fixture androidx.credentials.exceptions.GetCredentialException
+class GetCredentialException extends Exception {}
+// fixture androidx.credentials.exceptions.GetCredentialCancellationException
+class GetCredentialCancellationException extends GetCredentialException {}
+// fixture androidx.credentials.exceptions.NoCredentialException
+class NoCredentialException extends GetCredentialException {}

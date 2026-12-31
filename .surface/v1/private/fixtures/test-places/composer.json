@@ -1,0 +1,13 @@
+{
+    "name": "fixture/test-places",
+    "type": "library",
+    "require": { "php": "^8.4", "surfacephp/surface": ">=1.0.0-rc.1 <2.0" },
+    "extra": {
+        "surfacephp": {
+            "plugin": "test_places",
+            "abi": 1,
+            "desktopPlatforms": [],
+            "android": { "class": "dev.surfacephp.fixture.TestPlaces", "sources": "android" }
+        }
+    }
+}

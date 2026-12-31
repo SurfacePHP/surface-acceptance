@@ -1,0 +1,260 @@
+// fixture android.os.Bundle
+class Bundle {}
+// fixture androidx.activity.ComponentActivity
+class ComponentActivity extends Activity {
+    private Intent intent;
+    public Intent getIntent() { return intent; }
+    protected void onCreate(Bundle saved) {}
+    protected void onDestroy() { destroyed = true; }
+    public void open(Intent value, boolean restore) { intent = value; onCreate(restore ? new Bundle() : null); }
+    public void destroy() { onDestroy(); }
+}
+// fixture com.stripe.android.PaymentConfiguration
+class PaymentConfiguration {
+    public static String key;
+    public static void init(Context context, String value) { assert value.startsWith("pk_test_"); key = value; }
+}
+// fixture com.stripe.android.paymentsheet.PaymentSheetResult
+class PaymentSheetResult {
+    public static class Completed extends PaymentSheetResult {}
+    public static class Canceled extends PaymentSheetResult {}
+    public static class Failed extends PaymentSheetResult {}
+}
+// fixture com.stripe.android.paymentsheet.PaymentSheet
+class PaymentSheet {
+    public static int launches;
+    public static boolean fail, wallet;
+    public static Consumer<PaymentSheetResult> current;
+    public static class Builder {
+        final Consumer<PaymentSheetResult> listener;
+        public Builder(Consumer<PaymentSheetResult> listener) { this.listener = listener; }
+        public PaymentSheet build(Activity presenter) {
+            current = listener;
+            return new PaymentSheet();
+        }
+    }
+    public static class GooglePayConfiguration {
+        public enum Environment { Test, Production }
+        public GooglePayConfiguration(Environment mode, String country) {
+            assert mode == Environment.Test && country.equals("US");
+        }
+    }
+    public static class Configuration {
+        boolean enabled;
+        public static class Builder {
+            final Configuration value = new Configuration();
+            public Builder(String merchant) { assert merchant.equals("Shop"); }
+            public Builder googlePay(GooglePayConfiguration config) { value.enabled = true; return this; }
+            public Configuration build() { return value; }
+        }
+    }
+    public void presentWithPaymentIntent(String secret, Configuration config) {
+        if (fail) throw new IllegalStateException();
+        assert secret.equals("pi_example_secret_fixture");
+        ++launches;
+        wallet = config.enabled;
+    }
+}
+// fixture com.android.billingclient.api.BillingResult
+class BillingResult {
+    final int code;
+    public BillingResult(int code) { this.code = code; }
+    public int getResponseCode() { return code; }
+}
+// fixture com.android.billingclient.api.BillingClientStateListener
+interface BillingClientStateListener {
+    void onBillingSetupFinished(BillingResult result);
+    void onBillingServiceDisconnected();
+}
+// fixture com.android.billingclient.api.PurchasesUpdatedListener
+interface PurchasesUpdatedListener {
+    void onPurchasesUpdated(BillingResult result, List<Purchase> purchases);
+}
+// fixture com.android.billingclient.api.PendingPurchasesParams
+class PendingPurchasesParams {
+    public static Builder newBuilder() { return new Builder(); }
+    public static class Builder {
+        public Builder enableOneTimeProducts() { return this; }
+        public Builder enablePrepaidPlans() { return this; }
+        public PendingPurchasesParams build() { return new PendingPurchasesParams(); }
+    }
+}
+// fixture com.android.billingclient.api.Purchase
+class Purchase {
+    public static class PurchaseState { public static final int PURCHASED = 1, PENDING = 2; }
+    final String id;
+    final int state;
+    public String token;
+    public int quantity = 1;
+    public Purchase(String id, int state) { this.id = id; this.state = state; token = "token-" + id; }
+    public int getPurchaseState() { return state; }
+    public List<String> getProducts() { return Collections.singletonList(id); }
+    public String getPurchaseToken() { return token; }
+    public int getQuantity() { return quantity; }
+    public boolean isAcknowledged() { return false; }
+}
+// fixture com.android.billingclient.api.ProductDetails
+class ProductDetails {
+    final String id, productType;
+    public ProductDetails(String id, String type) { this.id = id; productType = type; }
+    public String getProductId() { return id; }
+    public String getProductType() { return productType; }
+    public String getName() { return "Fixture"; }
+    public String getDescription() { return "Test item"; }
+    public List<SubscriptionOfferDetails> getSubscriptionOfferDetails() {
+        return productType.equals("subs") ? Collections.singletonList(new SubscriptionOfferDetails()) : null;
+    }
+    public List<OneTimePurchaseOfferDetails> getOneTimePurchaseOfferDetailsList() {
+        return productType.equals("inapp") ? Collections.singletonList(new OneTimePurchaseOfferDetails()) : null;
+    }
+    public static class PricingPhase {
+        public String getFormattedPrice() { return "$2.00"; }
+        public String getPriceCurrencyCode() { return "USD"; }
+        public String getBillingPeriod() { return "P1M"; }
+        public int getBillingCycleCount() { return 1; }
+        public int getRecurrenceMode() { return 2; }
+    }
+    public static class PricingPhases {
+        public List<PricingPhase> getPricingPhaseList() { return Collections.singletonList(new PricingPhase()); }
+    }
+    public static class SubscriptionOfferDetails {
+        public String getBasePlanId() { return "monthly"; }
+        public String getOfferId() { return null; }
+        public String getOfferToken() { return "monthly-offer"; }
+        public PricingPhases getPricingPhases() { return new PricingPhases(); }
+    }
+    public static class OneTimePurchaseOfferDetails {
+        public String getOfferToken() { return null; }
+        public String getPurchaseOptionId() { return "default"; }
+        public String getFormattedPrice() { return "$1.00"; }
+        public String getPriceCurrencyCode() { return "USD"; }
+    }
+}
+// fixture com.android.billingclient.api.QueryProductDetailsParams
+class QueryProductDetailsParams {
+    public Product product;
+    public static Builder newBuilder() { return new Builder(); }
+    public static class Builder {
+        final QueryProductDetailsParams query = new QueryProductDetailsParams();
+        public Builder setProductList(List<Product> items) { assert items.size() == 1; query.product = items.get(0); return this; }
+        public QueryProductDetailsParams build() { return query; }
+    }
+    public static class Product {
+        public String id, type;
+        public static Builder newBuilder() { return new Builder(); }
+        public static class Builder {
+            final Product product = new Product();
+            public Builder setProductId(String id) { product.id = id; return this; }
+            public Builder setProductType(String type) { product.type = type; return this; }
+            public Product build() { return product; }
+        }
+    }
+}
+// fixture com.android.billingclient.api.QueryProductDetailsResult
+class QueryProductDetailsResult {
+    final List<ProductDetails> products;
+    public QueryProductDetailsResult(ProductDetails item) { products = Collections.singletonList(item); }
+    public List<ProductDetails> getProductDetailsList() { return products; }
+}
+// fixture com.android.billingclient.api.QueryPurchasesParams
+class QueryPurchasesParams {
+    String type;
+    public static Builder newBuilder() { return new Builder(); }
+    public static class Builder {
+        final QueryPurchasesParams params = new QueryPurchasesParams();
+        public Builder setProductType(String type) { params.type = type; return this; }
+        public QueryPurchasesParams build() { return params; }
+    }
+}
+// fixture com.android.billingclient.api.BillingFlowParams
+class BillingFlowParams {
+    ProductDetailsParams product;
+    public static Builder newBuilder() { return new Builder(); }
+    public static class Builder {
+        final BillingFlowParams value = new BillingFlowParams();
+        public Builder setProductDetailsParamsList(List<ProductDetailsParams> list) { value.product = list.get(0); return this; }
+        public BillingFlowParams build() { return value; }
+    }
+    public static class ProductDetailsParams {
+        public ProductDetails item;
+        public String token;
+        public static Builder newBuilder() { return new Builder(); }
+        public static class Builder {
+            final ProductDetailsParams value = new ProductDetailsParams();
+            public Builder setProductDetails(ProductDetails item) { value.item = item; return this; }
+            public Builder setOfferToken(String token) { value.token = token; return this; }
+            public ProductDetailsParams build() { return value; }
+        }
+    }
+}
+// fixture com.android.billingclient.api.BillingClient
+class BillingClient {
+    public static class BillingResponseCode { public static final int OK = 0, USER_CANCELED = 1, ITEM_ALREADY_OWNED = 7; }
+    public static BillingClient latest;
+    public static int open, launches;
+    public static boolean fail;
+    public BillingClientStateListener setup;
+    public PurchasesUpdatedListener listener;
+    public java.util.function.BiConsumer<BillingResult, QueryProductDetailsResult> details;
+    public java.util.function.BiConsumer<BillingResult, List<Purchase>> owned;
+    public java.util.function.BiConsumer<BillingResult, String> consume;
+    public Consumer<BillingResult> ack;
+    public QueryProductDetailsParams.Product product;
+    public BillingFlowParams.ProductDetailsParams flow;
+    public String type, token;
+    public int response;
+    public boolean closed, throwOnClose, throwOnQuery;
+    public static Builder newBuilder(Context host) { if (fail) throw new IllegalStateException(); return new Builder(); }
+    public static class Builder {
+        final BillingClient client = new BillingClient();
+        public Builder setListener(PurchasesUpdatedListener listener) { client.listener = listener; return this; }
+        public Builder enablePendingPurchases(PendingPurchasesParams options) { return this; }
+        public BillingClient build() { ++open; return latest = client; }
+    }
+    public void startConnection(BillingClientStateListener listener) { setup = listener; }
+    public void endConnection() {
+        assert !closed;
+        closed = true; --open;
+        if (throwOnClose) throw new IllegalStateException();
+    }
+    public void queryProductDetailsAsync(QueryProductDetailsParams params,
+            java.util.function.BiConsumer<BillingResult, QueryProductDetailsResult> callback) {
+        if (throwOnQuery) throw new IllegalStateException();
+        product = params.product; details = callback;
+    }
+    public void queryPurchasesAsync(QueryPurchasesParams params,
+            java.util.function.BiConsumer<BillingResult, List<Purchase>> callback) {
+        if (throwOnQuery) throw new IllegalStateException();
+        type = params.type; owned = callback;
+    }
+    public BillingResult launchBillingFlow(Activity host, BillingFlowParams params) {
+        assert !closed && !host.isDestroyed() && !host.isFinishing();
+        flow = params.product; ++launches; return new BillingResult(response);
+    }
+    public void acknowledgePurchase(AcknowledgePurchaseParams params, Consumer<BillingResult> callback) {
+        token = params.token; ack = callback;
+    }
+    public void consumeAsync(ConsumeParams params, java.util.function.BiConsumer<BillingResult, String> callback) {
+        token = params.token; consume = callback;
+    }
+}
+// fixture com.android.billingclient.api.ConsumeParams
+class ConsumeParams {
+    public String token;
+    public static Builder newBuilder() { return new Builder(); }
+    public static class Builder {
+        final ConsumeParams value = new ConsumeParams();
+        public Builder setPurchaseToken(String token) { value.token = token; return this; }
+        public ConsumeParams build() { return value; }
+    }
+}
+// fixture com.android.billingclient.api.AcknowledgePurchaseParams
+class AcknowledgePurchaseParams {
+    public String token;
+    public static Builder newBuilder() { return new Builder(); }
+    public static class Builder {
+        final AcknowledgePurchaseParams value = new AcknowledgePurchaseParams();
+        public Builder setPurchaseToken(String token) { value.token = token; return this; }
+        public AcknowledgePurchaseParams build() { return value; }
+    }
+}

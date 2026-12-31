@@ -1,0 +1,133 @@
+// fixture com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+class GmsDocumentScannerOptions {
+    public static final int RESULT_FORMAT_JPEG = 1, SCANNER_MODE_FULL = 2;
+    public static int limit;
+    public static class Builder {
+        public Builder setGalleryImportAllowed(boolean b) { return this; }
+        public Builder setPageLimit(int n) { assert n > 0 && n <= 5; limit = n; return this; }
+        public Builder setResultFormats(int mode) { assert mode == 1; return this; }
+        public Builder setScannerMode(int n) { assert n == 2; return this; }
+        public GmsDocumentScannerOptions build() { return new GmsDocumentScannerOptions(); }
+    }
+}
+// fixture com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+class GmsDocumentScanning {
+    public static Task<IntentSender> start;
+    public static GmsDocumentScanning getClient(GmsDocumentScannerOptions o) { return new GmsDocumentScanning(); }
+    public Task<IntentSender> getStartScanIntent(Activity host) { return start = new Task<>(); }
+}
+// fixture com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+class GmsDocumentScanningResult {
+    public static class Page {
+        public Uri uri;
+        public Page(String value) { uri = Uri.parse(value); }
+        public Uri getImageUri() { return uri; }
+    }
+    public static List<Page> pages;
+    public static GmsDocumentScanningResult fromActivityResultIntent(Intent i) {
+        return i == null ? null : new GmsDocumentScanningResult();
+    }
+    public List<Page> getPages() { return pages; }
+}
+// fixture com.google.mlkit.vision.text.latin.TextRecognizerOptions
+class TextRecognizerOptions {
+    public static final TextRecognizerOptions DEFAULT_OPTIONS = new TextRecognizerOptions();
+}
+// fixture com.google.mlkit.vision.common.InputImage
+class InputImage {
+    public static InputImage fromFilePath(Context context, Uri uri) throws java.io.IOException {
+        if (uri.toString().contains("missing")) throw new IllegalStateException();
+        return new InputImage();
+    }
+}
+// fixture com.google.mlkit.vision.text.Text
+class Text {
+    public final String text;
+    public Text(String text) { this.text = text; }
+    public String getText() { return text; }
+}
+// fixture com.google.mlkit.vision.text.TextRecognition
+class TextRecognition {
+    public static TextRecognizer getClient(Object options) { return new TextRecognizer(); }
+}
+// fixture com.google.mlkit.vision.text.TextRecognizer
+class TextRecognizer {
+    public static int count;
+    private static final java.util.concurrent.BlockingQueue<Task<Text>> tasks =
+        new java.util.concurrent.LinkedBlockingQueue<>();
+    public static Task<Text> next() throws InterruptedException {
+        Task<Text> task = tasks.poll(2, java.util.concurrent.TimeUnit.SECONDS);
+        if (task == null) throw new AssertionError("Missing OCR request");
+        return task;
+    }
+    public TextRecognizer() { ++count; }
+    public Task<Text> process(com.google.mlkit.vision.common.InputImage input) {
+        assert count == 1;
+        Task<Text> task = new Task<Text>() {
+            @Override public Task<Text> addOnCompleteListener(Consumer<Task<Text>> handler) {
+                super.addOnCompleteListener(handler);
+                tasks.add(this);
+                return this;
+            }
+        };
+        return task;
+    }
+    public void close() { assert --count == 0; }
+}
+// fixture com.google.android.gms.location.LocationServices
+class LocationServices {
+    public static GeofencingClient getGeofencingClient(Context context) { return new GeofencingClient(); }
+}
+// fixture com.google.android.gms.location.GeofencingClient
+class GeofencingClient {
+    public static Task<Void> result;
+    public static String id;
+    public static int removed;
+    public static boolean fail;
+    public Task<Void> addGeofences(GeofencingRequest r, PendingIntent intent) {
+        if (fail) throw new IllegalStateException();
+        id = r.fence.getRequestId();
+        return result = new Task<>();
+    }
+    public Task<Void> removeGeofences(List<String> ids) {
+        assert ids.size() == 1 && ids.get(0).equals("zone");
+        ++removed;
+        return result = new Task<>();
+    }
+}
+// fixture com.google.android.gms.location.GeofencingRequest
+class GeofencingRequest {
+    Geofence fence;
+    public static class Builder {
+        private final GeofencingRequest request = new GeofencingRequest();
+        public Builder addGeofence(Geofence fence) { request.fence = fence; return this; }
+        public Builder setInitialTrigger(int value) { assert value == 0; return this; }
+        public GeofencingRequest build() { return request; }
+    }
+}
+// fixture com.google.android.gms.location.Geofence
+class Geofence {
+    public static final int GEOFENCE_TRANSITION_ENTER = 1, GEOFENCE_TRANSITION_EXIT = 2, NEVER_EXPIRE = -1;
+    String id;
+    public String getRequestId() { return id; }
+    public static class Builder {
+        private final Geofence item = new Geofence();
+        public Builder setRequestId(String id) { item.id = id; return this; }
+        public Builder setCircularRegion(double latitude, double longitude, float radius) {
+            assert latitude == 52.52 && longitude == 13.405 && radius == 150; return this;
+        }
+        public Builder setTransitionTypes(int mode) { assert mode == 3; return this; }
+        public Builder setExpirationDuration(long n) { assert n == -1; return this; }
+        public Geofence build() { return item; }
+    }
+}
+// fixture com.google.android.gms.location.GeofencingEvent
+class GeofencingEvent {
+    public static int kind;
+    public static boolean error;
+    public static List<Geofence> fences;
+    public static GeofencingEvent fromIntent(Intent i) { return i == null ? null : new GeofencingEvent(); }
+    public boolean hasError() { return error; }
+    public int getGeofenceTransition() { return kind; }
+    public List<Geofence> getTriggeringGeofences() { return fences; }
+}
