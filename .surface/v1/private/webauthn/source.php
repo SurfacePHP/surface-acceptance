@@ -9,13 +9,14 @@ $generation = match (getenv('V1_RC')) {
     '4' => '4',
     '5' => '5',
     '6', 'integration' => '6',
-    default => throw new RuntimeException('Choose V1_RC=3, 4, 5, 6 or integration'),
+    '7' => '7',
+    default => throw new RuntimeException('Choose V1_RC=3, 4, 5, 6, 7 or integration'),
 };
 $work = dirname(__DIR__, 2) . '/work';
 $checkout = getenv('V1_RC') === 'integration' ? "$work/integration"
     : "$work/" . ($generation === '3' ? 'rc3-packaging' : "rc$generation");
 if (!is_dir("$work/rc3-packaging") && !is_dir("$work/rc4") && !is_dir("$work/rc5")
-    && !is_dir("$work/rc6") && !is_dir("$work/integration")) {
+    && !is_dir("$work/rc6") && !is_dir("$work/rc7") && !is_dir("$work/integration")) {
     $checkout = dirname(__DIR__, 4);
 }
 require_once "$checkout/scripts/rc-archive.php";
@@ -31,6 +32,15 @@ function labBuildIdentity(string $cli, string $catalog): ?string
     if (getenv('V1_RC') !== 'integration') {
         ensure(!file_exists($marker) && !is_link($marker) && ($pins->channel ?? null) !== 'integration',
             'Unexpected integration inputs');
+        if (getenv('V1_RC') === '7') {
+            ensure(($pins->channel ?? null) === 'prerelease' && ($pins->distributable ?? null) === false
+                && $pins->sdk === '1.0.0-rc.7' && $pins->catalogSha256 === hash_file('sha256', "$catalog/catalog.json"),
+                'Different candidate rehearsal');
+            $sha = $pins->source->revision;
+            ensure(trim(output(['git', '--no-replace-objects', 'rev-parse', 'HEAD', 'HEAD^{tree}'], ROOT))
+                === "$sha\n{$pins->source->tree}", 'Different Lab checkout');
+            return $sha;
+        }
         return null;
     }
     ensure(is_file($marker) && !is_link($marker) && filesize($marker) === 41

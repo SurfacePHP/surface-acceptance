@@ -42,6 +42,26 @@ if (getenv('V1_RC') === 'integration') {
     }
     echo "PASS: rejected seven mismatched integration inputs\n";
 }
+if (getenv('V1_RC') === '7') {
+    file_put_contents("$work/integration-commit", str_repeat('a', 40) . "\n");
+    rejectProbe(fn() => probeInputs($cli, $base), 'Unexpected integration inputs');
+    unlink("$work/integration-commit");
+    directory("$work/catalog");
+    copy("$base/catalog.json", "$work/catalog/catalog.json");
+    rejectProbe(fn() => probeInputs($cli, "$work/catalog"), 'Different candidate rehearsal');
+    $pins = readJson(dirname($base) . '/versions.json');
+    foreach (['distributable' => true, 'sdk' => '1.0.0-rc.6', 'catalogSha256' => str_repeat('b', 64)] as $key => $value) {
+        writeJson("$work/versions.json", [$key => $value] + (array) $pins);
+        rejectProbe(fn() => probeInputs($cli, "$work/catalog"), 'Different candidate rehearsal');
+    }
+    foreach (['revision', 'tree'] as $key) {
+        $pins = readJson(dirname($base) . '/versions.json');
+        $pins->source->$key = str_repeat('a', 40);
+        writeJson("$work/versions.json", $pins);
+        rejectProbe(fn() => probeInputs($cli, "$work/catalog"), 'Different Lab checkout');
+    }
+    echo "PASS: rejected seven mismatched candidate inputs\n";
+}
 [$actual, $pins] = probeInputs($cli, $base);
 $all = array_values(array_unique(array_merge(...array_values(PROBE_GROUPS))));
 sort($all);
@@ -131,7 +151,7 @@ foreach ([3, 4, 5] as $prior) {
 writeJson("$root/composer.json", ['extra' => ['surfacephp' => ['devClient' => $routes]]]);
 writeJson("$root/vendor/composer/installed.json", ['packages' => $lab]);
 [$full] = labVersions($root, false);
-if (in_array(getenv('V1_RC'), ['6', 'integration'], true)) {
+if (in_array(getenv('V1_RC'), ['6', '7', 'integration'], true)) {
     $invalid = $routes;
     $invalid['audio_recorder'][] = 'start';
     writeJson("$root/composer.json", ['extra' => ['surfacephp' => ['devClient' => $invalid]]]);

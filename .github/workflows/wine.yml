@@ -2,17 +2,19 @@ name: Windows compatibility in Wine
 on:
   workflow_dispatch:
   push:
-    branches: [ci/v1-integration]
+    branches: [ci/rc/1.0.0-rc.7]
     paths: ['.github/workflows/wine.yml', 'evidence/wine.*']
 permissions:
   actions: read
   contents: read
 env:
-  SDK_SHA: b56b2f6223578cdedd7217a1212dbe4ea1cadd62
-  CATALOG: fb17d6878738ed7d3c8e6596481a1323d1bf20cddf3b7d6176218166ec796513
+  SDK_SHA: 1ca4312a69437faea96267d8e4ee6148bde33ff9
+  CATALOG: 68e9521e1ffa1c5a260a94f331caadbaa8a3deaf0bec2e3105383c2bfdf74ed5
+  TZ: UTC
+  V1_RC: '7'
 jobs:
   wine:
-    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/v1-integration'
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/rc/1.0.0-rc.7'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -37,11 +39,14 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           test "$(git -C upstream rev-parse HEAD)" = "$SDK_SHA"
-          test "$(git -C upstream rev-parse HEAD^{tree})" = 31aeddf0af85e50ce2a2d057a1be8098863c8720
-          gh api repos/SurfacePHP/surface/actions/artifacts/18325766564/zip > windows.zip
-          echo '5e4028573cd0c87455454a247ad298b9ccb475b8f00f316417f11b9684a4cc7e  windows.zip' | sha256sum -c -
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18338157488/zip" > supplemental.zip
-          echo '5573d30e714ab2b68484728478d538f63e87cfcadc0a711245ba8023ea1355cf  supplemental.zip' | sha256sum -c -
+          test "$(git -C upstream rev-parse HEAD^{tree})" = 2bc4e12ea7a74a0fefc1b0fc4a6d16b473f23d85
+          test "$(git rev-parse HEAD:.surface/dev-plugins)" = 54bbf983443b6b85c6b5d59bccb4cec517b31962
+          gh api repos/SurfacePHP/surface/actions/artifacts/18347267118 | jq -e '
+            .workflow_run.head_sha==env.SDK_SHA and .workflow_run.id==53000085652 and .name=="windows-sdk"'
+          gh api repos/SurfacePHP/surface/actions/artifacts/18347267118/zip > windows.zip
+          echo '9dc55f9ef29b8fff9fd0655ea2f9115e15229cc23a72ed6fdb66cf49636436af  windows.zip' | sha256sum -c -
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18341666901/zip" > supplemental.zip
+          echo '9d899524ce3da1da267e11e4bfd776c25d6091b47b0847f177ba5582b899fd1e  supplemental.zip' | sha256sum -c -
       - name: Prepare private Wine prefix inputs
         run: |
           set -euo pipefail
@@ -71,9 +76,14 @@ jobs:
           echo 'cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b  redist.exe' | sha256sum -c -
           unzip -q windows.zip -d candidate
           unzip -q candidate/release/surface-sdk-windows-x64.zip -d sdk
-          test "$(cat sdk/integration-commit)" = "$SDK_SHA"
-          echo 'e356f6522c1ac3e4d6cb8d5d2e85a5ef7145b5da1af886cd0dc1ab4e807251fa  candidate/release/catalog/catalog.json' | sha256sum -c -
-          unzip -p supplemental.zip extra.tar | tar -xf -
+          test ! -e sdk/integration-commit
+          test "$(tr -d '\r\n' < sdk/sdk-version)" = 1.0.0-rc.7
+          echo '62f81f1c37ce347ebc5d8cf93dbe6062ce469048be50e2fe31b7492e2ddbc2e6  candidate/release/catalog/catalog.json' | sha256sum -c -
+          mkdir baseline
+          unzip -p supplemental.zip extra.tar | tar -xf - -C baseline
+          php -d date.timezone=UTC upstream/scripts/package-catalog.php extra/catalog --additional .surface/v1/private/components.json --cache baseline/extra/catalog/native
+          diff -qr baseline/extra/catalog/packages extra/catalog/packages
+          diff -qr baseline/extra/catalog/native extra/catalog/native
           echo "$CATALOG  extra/catalog/catalog.json" | sha256sum -c -
       - name: Test both catalogs and portable apps without network access
         run: |

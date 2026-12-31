@@ -6,7 +6,7 @@ declare(strict_types=1);
 // the disposable installation and the resource scope from the kernel.
 if (realpath($argv[0]) === __FILE__ && isset($argv[1])) {
     $release = trim(file_get_contents(dirname($argv[1]) . '/sdk-version'));
-    if (!getenv('V1_RC') && preg_match('/^1\.0\.0-rc\.([3-6])$/D', $release, $match)) {
+    if (!getenv('V1_RC') && preg_match('/^1\.0\.0-rc\.([3-7])$/D', $release, $match)) {
         putenv('V1_RC=' . (is_file(dirname($argv[1]) . '/integration-commit') ? 'integration' : $match[1]));
     }
     if (!getenv('V1_SCOPE')) {
@@ -81,8 +81,8 @@ final class SupplementalSuite
             'sdk' => hash_file('sha256', $cli), 'catalog' => hash_file('sha256', "$catalog/catalog.json"),
             'packages' => $this->names, 'cases' => [],
         ];
-        if (getenv('V1_RC') === 'integration') {
-            $this->report += ['channel' => 'integration', 'distributable' => false,
+        if (in_array(getenv('V1_RC'), ['7', 'integration'], true)) {
+            $this->report += ['channel' => getenv('V1_RC') === '7' ? 'prerelease' : 'integration', 'distributable' => false,
                 'revision' => labBuildIdentity($cli, $catalog)];
         }
         $this->env = [
@@ -250,7 +250,7 @@ final class SupplementalSuite
             $this->run([PHP_BINARY, $this->driver('build-lab'), $this->cli, $project, $folder], 2400);
             $build = readJson("$folder/results.json");
             $this->emulator([$this->driver('lab-android'), "$folder/lab.apk", $out,
-                $this->report['version'] === '1.0.0-rc.6' ? '100' : '50']);
+                in_array($this->report['version'], ['1.0.0-rc.6', '1.0.0-rc.7'], true) ? '100' : '50']);
             $this->run([PHP_BINARY, $this->driver('lab-preview'), $this->cli, $project, $folder, "$out/preview"], 2400);
             ensure(readJson("$out/installed.json")->apkSha256 === $build->cases->lab->apkSha256, 'Different installed Lab');
             ensure(readJson("$out/preview/results.json")->status === 'PASS', 'Lab preview failed');
