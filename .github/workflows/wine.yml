@@ -47,14 +47,21 @@ jobs:
           set -euo pipefail
           bash -n evidence/wine.sh
           php ci/inventory.php
-          curl -fsSL --retry 3 https://dl.winehq.org/wine-builds/winehq.key -o winehq.asc
-          echo 'd965d646defe94b3dfba6d5b4406900ac6c81065428bf9d9303ad7a72ee8d1b8  winehq.asc' | sha256sum -c -
-          sudo install -m 0644 winehq.asc /etc/apt/keyrings/winehq.asc
-          sudo dpkg --add-architecture i386
-          echo 'deb [arch=amd64,i386 signed-by=/etc/apt/keyrings/winehq.asc] https://dl.winehq.org/wine-builds/ubuntu noble main' | sudo tee /etc/apt/sources.list.d/winehq.list
+          # Only x64 programs are exercised. Keep the WineHQ packages private to this VM.
+          base=https://dl.winehq.org/wine-builds/ubuntu/pool/main/w/wine
+          curl -fsSL --retry 2 --max-time 160 "$base/wine-devel-amd64_11.23~noble-1_amd64.deb" -o wine64.deb
+          echo '14edbe03dc79dd6f22a3464de0edb6cece98fe64f1624d796986a1606cefbeae  wine64.deb' | sha256sum -c -
+          curl -fsSL --retry 2 --max-time 90 "$base/wine-devel_11.23~noble-1_amd64.deb" -o wine.deb
+          echo '4e8a42efe0c31b9d5c755bf20fb52a490f40dc3035005e427c172b61ab5b9a24  wine.deb' | sha256sum -c -
           sudo apt-get -o Acquire::Retries=3 update -qq
-          sudo apt-get install --no-install-recommends -y winehq-devel=11.23~noble-1 wine-devel=11.23~noble-1 \
-            wine-devel-amd64=11.23~noble-1 wine-devel-i386:i386=11.23~noble-1 libarchive-tools xvfb xauth fonts-dejavu-core llvm
+          sudo apt-get install --no-install-recommends -y ./wine64.deb libarchive-tools xvfb xauth fonts-dejavu-core llvm libgnutls30t64
+          dpkg-deb -x wine.deb "$RUNNER_TEMP/common"
+          sudo cp -a "$RUNNER_TEMP/common/opt/wine-devel/." /opt/wine-devel/
+          bin=/opt/wine-devel/bin
+          ls -l "$bin"
+          if [[ -x "$bin/wine64" ]]; then sudo ln -sf wine64 "$bin/wine"; fi
+          export PATH="$bin:$PATH"
+          echo "$bin" >> "$GITHUB_PATH"
           wine --version | grep -Fx wine-11.23
           curl -fsSL --retry 3 https://windows.php.net/downloads/releases/archives/php-8.5.12-nts-Win32-vs17-x64.zip -o runtime.zip
           echo '2ab242af38d76bdf417cde5ec048b1bcd76a5a40f39a3d15d5f046f38571c477  runtime.zip' | sha256sum -c -
