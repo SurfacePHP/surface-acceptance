@@ -81,8 +81,8 @@ final class SupplementalSuite
             'sdk' => hash_file('sha256', $cli), 'catalog' => hash_file('sha256', "$catalog/catalog.json"),
             'packages' => $this->names, 'cases' => [],
         ];
-        if (in_array(getenv('V1_RC'), ['7', 'integration'], true)) {
-            $this->report += ['channel' => getenv('V1_RC') === '7' ? 'prerelease' : 'integration', 'distributable' => false,
+        if (in_array(getenv('V1_RC'), ['7', 'integration', 'stable'], true)) {
+            $this->report += ['channel' => getenv('V1_RC') === '7' ? 'prerelease' : getenv('V1_RC'), 'distributable' => false,
                 'revision' => labBuildIdentity($cli, $catalog)];
         }
         $this->env = [
@@ -250,7 +250,7 @@ final class SupplementalSuite
             $this->run([PHP_BINARY, $this->driver('build-lab'), $this->cli, $project, $folder], 2400);
             $build = readJson("$folder/results.json");
             $this->emulator([$this->driver('lab-android'), "$folder/lab.apk", $out,
-                in_array($this->report['version'], ['1.0.0-rc.6', '1.0.0-rc.7'], true) ? '100' : '50']);
+                in_array($this->report['version'], ['1.0.0-rc.6', '1.0.0-rc.7', '1.0.0'], true) ? '100' : '50']);
             $this->run([PHP_BINARY, $this->driver('lab-preview'), $this->cli, $project, $folder, "$out/preview"], 2400);
             ensure(readJson("$out/installed.json")->apkSha256 === $build->cases->lab->apkSha256, 'Different installed Lab');
             ensure(readJson("$out/preview/results.json")->status === 'PASS', 'Lab preview failed');

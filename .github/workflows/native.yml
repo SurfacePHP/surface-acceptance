@@ -2,13 +2,13 @@ name: Build supplemental plugins
 on:
   workflow_dispatch:
   push:
-    branches: [ci/v1-integration]
+    branches: [ci/v1-integration, release/1.0.0]
     paths: ['.surface/**', 'sources.json', 'baseline.json', '.github/workflows/native.yml', 'ci/native.sh', 'ci/inventory.php', '.gitattributes']
 permissions:
   contents: read
 jobs:
   native:
-    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/v1-integration'
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/release/1.0.0'
     strategy:
       fail-fast: false
       matrix:
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SurfacePHP/surface
-          ref: b56b2f6223578cdedd7217a1212dbe4ea1cadd62
+          ref: 4bef04b73a96b50521b658f8486b88a27998798d
           path: upstream
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
@@ -38,9 +38,16 @@ jobs:
       - name: Verify sources, fixtures and nested archives
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
-          test "$(git -C upstream rev-parse HEAD^{tree})" = 31aeddf0af85e50ce2a2d057a1be8098863c8720
+          test "$(git -C upstream rev-parse HEAD^{tree})" = dc48e873bda9cde98ac0ce7879c1fc37b206885b
           php ci/inventory.php
           bash -n ci/native.sh
+      - name: Verify stable plugin archives
+        if: runner.os == 'Linux'
+        run: |
+          php -d date.timezone=UTC upstream/scripts/package-catalog.php stable/catalog --additional .surface/v1/private/components.json
+          echo 'af78be7326b25091b0bd4c2b0f0b0268b627eb2104faeca6a7a7f411d840d078  stable/catalog/catalog.json' | sha256sum -c -
+          php upstream/scripts/source-policy.php stable/catalog/packages/*.zip
+          jq -r '.packages|to_entries[]|[.key,.value.sha256]|@tsv' stable/catalog/catalog.json
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq

@@ -13,7 +13,7 @@ function labExcluded(string $version): array
 {
     return match ($version) {
         '1.0.0-rc.4', '1.0.0-rc.5' => LAB_MISSING,
-        '1.0.0-rc.3', '1.0.0-rc.6', '1.0.0-rc.7' => [],
+        '1.0.0-rc.3', '1.0.0-rc.6', '1.0.0-rc.7', '1.0.0' => [],
     };
 }
 
@@ -35,7 +35,7 @@ function labVersions(string $project, bool $mobile): array
         '1.0.0-rc.3' => 50,
         '1.0.0-rc.4' => $mobile ? 67 : 69,
         '1.0.0-rc.5' => $mobile ? 98 : 100,
-        '1.0.0-rc.6', '1.0.0-rc.7' => 100,
+        '1.0.0-rc.6', '1.0.0-rc.7', '1.0.0' => 100,
     };
     ensure(count($entries) === $count
         && $versions == $expected, 'Wrong Lab dependencies');

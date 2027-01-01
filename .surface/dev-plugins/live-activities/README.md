@@ -22,7 +22,7 @@ LiveActivities::start('Delivery', 0.2)->then($saveId, $onError);
 
 Start from the foreground. Save the returned activity ID, then call `LiveActivities::update($id, 'Arriving', 0.9)` or `LiveActivities::end($id)`. Updates are local, not APNs. Do not put private data on the lock screen. See ios/README.md for required extension and framework packaging.
 
-## Migration to 1.0.0-rc.1
+## Migration to 1.0.0
 
 Use a custom mobile build. Retain each ID as an opaque string. Progress
 must be finite and between 0 and 1. Empty titles and titles over 160 UTF-8

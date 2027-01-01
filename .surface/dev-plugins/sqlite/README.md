@@ -24,7 +24,7 @@ SQLite::batch('tasks', ['a' => ['title' => 'Demo'], 'b' => null])->then(
 
 Each batch commits atomically. get returns an `{id,value}` row or null. page returns ordered `{id,value}` rows; pass the last ID as `after`. App-private unencrypted storage, JSON documents up to 32 KiB each. No raw SQL over the preview channel.
 
-## Migration to 1.0.0-rc.1
+## Migration to 1.0.0
 
 Preserve the app identifier, data directory and collection names. A batch
 accepts 1–100 edits. `SQLite::page('tasks', after: 'a', limit: 20)` accepts

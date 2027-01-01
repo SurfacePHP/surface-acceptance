@@ -20,7 +20,7 @@ Widgets::pin();
 
 update persists one title and body shared by all instances and returns the number updated. pin requests launcher confirmation; true means the request was submitted. Tap the widget to launch the app. Do not show sensitive data on a shared home screen.
 
-## Migration to 1.0.0-rc.1
+## Migration to 1.0.0
 
 Keep your widget provider name and app ID. Use a nonblank title of at most
 120 UTF-8 bytes and a body of at most 1,024 bytes. Invalid text raises

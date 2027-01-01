@@ -19,7 +19,7 @@ function labRoutes(string $version): array
 {
     // Only the safe operations exercised by the added menu entries. Paths
     // stay on the device and are tested exclusively in the standalone app.
-    return !in_array($version, ['1.0.0-rc.6', '1.0.0-rc.7'], true) ? LAB_ROUTES : LAB_ROUTES + [
+    return !in_array($version, ['1.0.0-rc.6', '1.0.0-rc.7', '1.0.0'], true) ? LAB_ROUTES : LAB_ROUTES + [
         'audio_recorder' => ['status'],
         'battery' => ['status'],
         'geocoding' => ['available'],
@@ -36,7 +36,7 @@ function labSources(string $version): array
     foreach (['app.php', 'automatic.php', 'extended.php'] as $name) {
         $files[$name] = __DIR__ . "/lab/$name";
     }
-    if (in_array($version, ['1.0.0-rc.6', '1.0.0-rc.7'], true)) {
+    if (in_array($version, ['1.0.0-rc.6', '1.0.0-rc.7', '1.0.0'], true)) {
         $files['catalog.php'] = __DIR__ . '/lab/catalog.php';
         $files['portable.php'] = ROOT . '/packages/portable.php';
     }
@@ -58,7 +58,7 @@ function prepareLab(string $sdk, string $catalog, string $dest): void
     $public = match ($versions->sdk) {
         '1.0.0-rc.3' => 34,
         '1.0.0-rc.4' => 53,
-        '1.0.0-rc.5', '1.0.0-rc.6', '1.0.0-rc.7' => 84,
+        '1.0.0-rc.5', '1.0.0-rc.6', '1.0.0-rc.7', '1.0.0' => 84,
     };
     $total = $public + 16;
     ensure(count($expected) === $public && count((array) $extra->packages) === 16 && $extra->sdk === $versions->sdk,

@@ -50,7 +50,7 @@ is rewritten per edit, so keep large assets elsewhere.
   unchanged. `sync($exchange)` sends one batch. The closure receives cursor
   and mutations and returns the decoded reply.
 
-## Retry on reconnect (1.0.0-rc.2)
+## Retry on reconnect (1.0.0)
 
 Use the SDK's PSR-18 client support in an application worker. Configure
 timeouts, TLS verification and streaming in the client. `http()` accepts
@@ -90,7 +90,7 @@ worker. A corrupt outbox, including duplicate or missing mutation IDs,
 stops synchronization before the transport runs. Preserve the file and
 recover it from a known good copy; do not assign replacement IDs.
 
-## Migration to 1.0.0-rc.1
+## Migration to 1.0.0
 
 The same PHP code runs on Linux, Android, Windows, macOS and iOS. Preserve
 the storage directory and scope so pending edits stay accessible after an

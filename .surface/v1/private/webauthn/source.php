@@ -10,6 +10,7 @@ $generation = match (getenv('V1_RC')) {
     '5' => '5',
     '6', 'integration' => '6',
     '7' => '7',
+    'stable' => 'stable',
     default => throw new RuntimeException('Choose V1_RC=3, 4, 5, 6, 7 or integration'),
 };
 $work = dirname(__DIR__, 2) . '/work';
@@ -20,7 +21,7 @@ if (!is_dir("$work/rc3-packaging") && !is_dir("$work/rc4") && !is_dir("$work/rc5
     $checkout = dirname(__DIR__, 4);
 }
 require_once "$checkout/scripts/rc-archive.php";
-ensure(readJson(ROOT . '/scripts/component-versions.json')->sdk === "1.0.0-rc.$generation", 'Wrong Lab SDK generation');
+ensure(readJson(ROOT . '/scripts/component-versions.json')->sdk === ($generation === 'stable' ? '1.0.0' : "1.0.0-rc.$generation"), 'Wrong Lab SDK generation');
 
 // An integration binary shares the compatibility number with the original
 // candidate. Bind it to its own private rehearsal before invoking the CLI.
@@ -32,9 +33,10 @@ function labBuildIdentity(string $cli, string $catalog): ?string
     if (getenv('V1_RC') !== 'integration') {
         ensure(!file_exists($marker) && !is_link($marker) && ($pins->channel ?? null) !== 'integration',
             'Unexpected integration inputs');
-        if (getenv('V1_RC') === '7') {
-            ensure(($pins->channel ?? null) === 'prerelease' && ($pins->distributable ?? null) === false
-                && $pins->sdk === '1.0.0-rc.7' && $pins->catalogSha256 === hash_file('sha256', "$catalog/catalog.json"),
+        if (in_array(getenv('V1_RC'), ['7', 'stable'], true)) {
+            $stable = getenv('V1_RC') === 'stable';
+            ensure(($pins->channel ?? null) === ($stable ? 'stable' : 'prerelease') && ($pins->distributable ?? null) === false
+                && $pins->sdk === ($stable ? '1.0.0' : '1.0.0-rc.7') && $pins->catalogSha256 === hash_file('sha256', "$catalog/catalog.json"),
                 'Different candidate rehearsal');
             $sha = $pins->source->revision;
             ensure(trim(output(['git', '--no-replace-objects', 'rev-parse', 'HEAD', 'HEAD^{tree}'], ROOT))

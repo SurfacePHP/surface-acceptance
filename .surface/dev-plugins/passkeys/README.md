@@ -28,7 +28,7 @@ surface plugin add passkeys
 
 Use your own domain and serve both association files over HTTPS without redirects.
 
-## Migration to 1.0.0-rc.1
+## Migration to 1.0.0
 
 Rebuild your Android client when updating. The PHP API is unchanged. On
 Android the bridge checks the request fields, response shape and matching

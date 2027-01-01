@@ -50,7 +50,7 @@ If the worker times out after 30 seconds (`inbox_timeout`) or the host closes
 (`host_closed`), check the queue again: deletion may already have started.
 Repeating removal for an absent ID succeeds.
 
-## Android and migration to 1.0.0-rc.1
+## Android and migration to 1.0.0
 
 ```sh
 surface plugin add share-target

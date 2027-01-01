@@ -42,7 +42,7 @@ if (getenv('V1_RC') === 'integration') {
     }
     echo "PASS: rejected seven mismatched integration inputs\n";
 }
-if (getenv('V1_RC') === '7') {
+if (in_array(getenv('V1_RC'), ['7', 'stable'], true)) {
     file_put_contents("$work/integration-commit", str_repeat('a', 40) . "\n");
     rejectProbe(fn() => probeInputs($cli, $base), 'Unexpected integration inputs');
     unlink("$work/integration-commit");
@@ -151,7 +151,7 @@ foreach ([3, 4, 5] as $prior) {
 writeJson("$root/composer.json", ['extra' => ['surfacephp' => ['devClient' => $routes]]]);
 writeJson("$root/vendor/composer/installed.json", ['packages' => $lab]);
 [$full] = labVersions($root, false);
-if (in_array(getenv('V1_RC'), ['6', '7', 'integration'], true)) {
+if (in_array(getenv('V1_RC'), ['6', '7', 'integration', 'stable'], true)) {
     $invalid = $routes;
     $invalid['audio_recorder'][] = 'start';
     writeJson("$root/composer.json", ['extra' => ['surfacephp' => ['devClient' => $invalid]]]);

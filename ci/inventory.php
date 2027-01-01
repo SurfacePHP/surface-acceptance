@@ -30,6 +30,16 @@ foreach ([
 ] as $name => $pin) {
     $expected[".surface/v1/private/$name"] = $pin;
 }
+$stable = 'ci/stable-files.sha256';
+ensure(hash_file('sha256', $stable) === 'c384b1c5f7e36742b856e349879909709283f8f8dbfc8da099c1cb34ba551be0',
+    'Wrong stable inputs');
+$changes = file($stable, FILE_IGNORE_NEW_LINES);
+ensure(count($changes) === 57, 'Incomplete stable inventory');
+foreach ($changes as $change) {
+    [$hash, $file] = explode('  ', $change, 2);
+    ensure(isset($expected[$file]) && preg_match('/^[0-9a-f]{64}$/D', $hash), "Unknown change: $file");
+    $expected[$file] = $hash;
+}
 foreach (explode("\0", rtrim(shell_exec('git ls-files -z'), "\0")) as $file) {
     ensure(is_file($file) && !is_link($file), "Unexpected entry $file");
     if (str_starts_with($file, '.surface/')) {

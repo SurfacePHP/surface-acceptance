@@ -19,7 +19,7 @@ DeepLinks::next()->then(static function (?string $url) use ($openItem) {
 
 Android launches `${applicationId}://open/...`. Call next() on start/resume; it consumes the oldest URL or returns null. The last 16 links survive Activity changes, not process death. Treat all links as untrusted. For OAuth call `DeepLinks::authorizationCode($url, $redirectUri, $oneTimeState)` and exchange the code with PKCE. Prefer verified HTTPS App Links in production; custom schemes do not prove sender identity.
 
-## Migration to 1.0.0-rc.1
+## Migration to 1.0.0
 
 Preserve the bundle identifier when upgrading. Rebuild the custom client
 before enabling HTTPS. The `incoming` example covers both cold and resumed
