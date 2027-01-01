@@ -22,7 +22,7 @@ if (($argv[1] ?? '') === '--packages') {
 $plan = (array) readJson('ci/branches.json');
 ensure(count($plan) === 53, 'Expected 50 plugins and three tools');
 foreach ($plan as $name => $revision) {
-    ensure(preg_match('/^[a-z][a-z0-9-]+$/D', $name), 'Unexpected repo');
+    ensure(preg_match('/^[a-z][a-z0-9-]+$/D', $name) === 1, 'Unexpected repo');
     $path = match ($name) {
         'go' => 'apps/surface-go',
         'dev-client' => 'tools/local-dev-client',
