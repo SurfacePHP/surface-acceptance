@@ -8,19 +8,19 @@ php ci/inventory.php
 cp -a .surface upstream/
 unzip -q candidate.zip -d candidate
 if [[ $SUITE == kit ]]; then
-  artifact="SurfacePHP-1.0.0-rc.7-linux-x64"
+  artifact="SurfacePHP-1.0.0-linux-x64"
   jq -e --arg name "$artifact.zip" '.source.sha==env.SDK_SHA and .source.tree==env.SDK_TREE and .result.archive.name==$name and
-    .source.version=="1.0.0-rc.7" and .result.source.sha==env.SDK_SHA and .result.source.version==.source.version' candidate/linux-x64.json
+    .source.version=="1.0.0" and .result.source.sha==env.SDK_SHA and .result.source.version==.source.version' candidate/linux-x64.json
   jq -r '.result.archive | "\(.sha256)  candidate/\(.name)"' candidate/linux-x64.json | sha256sum -c -
   unzip -q "candidate/$artifact.zip" -d candidate
   mv "candidate/$artifact" candidate/release
   cmp candidate/linux-x64.sha256 candidate/release/SHA256SUMS
   (cd candidate/release && sha256sum --strict --quiet -c SHA256SUMS)
   test ! -e candidate/release/INTEGRATION-ONLY.txt
-  jq -e '.sdk=="1.0.0-rc.7" and .channel=="prerelease" and .source.sha==env.SDK_SHA' candidate/release/versions.json
+  jq -e '.sdk=="1.0.0" and .channel=="stable" and .source.sha==env.SDK_SHA' candidate/release/versions.json
 fi
-echo 'b98d94e7a2e00e4dba8ff75535d463f74e460a8a81b5baf94da41dfe1ef3a04f  candidate/release/surface-sdk-linux-x64.zip' | sha256sum -c -
-echo '62f81f1c37ce347ebc5d8cf93dbe6062ce469048be50e2fe31b7492e2ddbc2e6  candidate/release/catalog/catalog.json' | sha256sum -c -
+echo '39daf7a8ec3eb383272b4b65e9735a6fc2d20f3cab783a57a8ccd0cc328b09f2  candidate/release/surface-sdk-linux-x64.zip' | sha256sum -c -
+echo '29474d453427030d4b4718bf3eddb3135d1e0c19439abc699741448e969831a8  candidate/release/catalog/catalog.json' | sha256sum -c -
 mkdir reports
 jq --arg suite "$SUITE" --arg workflow "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
   '. + {suite:$suite,workflow:$workflow,run:$run,attempt:$attempt}' extra/versions.json > reports/identity.json

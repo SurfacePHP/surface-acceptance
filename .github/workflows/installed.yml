@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: RC.7 confirmation artifact ID
+        description: 1.0.0 confirmation artifact ID
         type: string
         required: true
       digest:
@@ -15,14 +15,14 @@ permissions:
   contents: read
 env:
   TZ: UTC
-  V1_RC: '7'
-  SDK_SHA: 1ca4312a69437faea96267d8e4ee6148bde33ff9
-  SDK_TREE: 2bc4e12ea7a74a0fefc1b0fc4a6d16b473f23d85
-  NATIVE_RUN: '52970976938'
-  NATIVE_SHA: 8f16cf12c0184e5b3a2a816f2d1835b4aa923f7c
+  V1_RC: 'stable'
+  SDK_SHA: 4bef04b73a96b50521b658f8486b88a27998798d
+  SDK_TREE: dc48e873bda9cde98ac0ce7879c1fc37b206885b
+  NATIVE_RUN: '53065150964'
+  NATIVE_SHA: 365b0283b580642346a43c132685a3c9cfc9998a
 jobs:
   catalog:
-    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/rc/1.0.0-rc.7'
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/release/1.0.0'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     outputs:
@@ -62,7 +62,7 @@ jobs:
           php ci/permissions.php
           php -d date.timezone=UTC upstream/scripts/package-catalog.php extra/catalog --additional .surface/v1/private/components.json --cache native
           php ci/catalog.php
-          echo '68e9521e1ffa1c5a260a94f331caadbaa8a3deaf0bec2e3105383c2bfdf74ed5  extra/catalog/catalog.json' | sha256sum -c -
+          echo '2288211db49a83ab6d56814381bc586e69f41ae1db18be4a2c187ee5971df701  extra/catalog/catalog.json' | sha256sum -c -
           tar -cf extra.tar extra
           echo "pin=$(sha256sum extra/catalog/catalog.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "archive=$(sha256sum extra.tar | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -113,8 +113,8 @@ jobs:
           test "$(git -C upstream rev-parse HEAD)" = "$SDK_SHA"
           test "$(git -C upstream rev-parse HEAD^{tree})" = "$SDK_TREE"
           test "$RUNNER_ENVIRONMENT" = github-hosted
-          id=18345794271
-          digest=b7fb05897cc7b5836b856ffbf9abf1eafa71007e7980aceab566275ce1d44281
+          id=18373826385
+          digest=c212154c46912fe8120774b0f8c836537f1511e9d501fd917a7e71bc5d2a74e5
           if [[ "$SUITE" == kit ]]; then
             id="$KIT_ID"
             digest="$KIT_DIGEST"
