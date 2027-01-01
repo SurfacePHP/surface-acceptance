@@ -1,13 +1,13 @@
-name: Check 100-plugin migration from RC.6 to RC.7
+name: Check 100-plugin migration from RC.7 to Stable
 on:
   workflow_dispatch:
     inputs:
       artifact:
-        description: RC.7 linux-sdk artifact ID
+        description: Stable linux-sdk artifact ID
         required: true
         type: string
       digest:
-        description: SHA-256 of the RC.7 Actions artifact
+        description: SHA-256 of the Stable Actions artifact
         required: true
         type: string
 permissions:
@@ -15,11 +15,11 @@ permissions:
   actions: read
 jobs:
   migrate:
-    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/v1-integration'
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/release/1.0.0'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      SDK: 1ca4312a69437faea96267d8e4ee6148bde33ff9
+      SDK: 4bef04b73a96b50521b658f8486b88a27998798d
       TZ: UTC
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -45,21 +45,23 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           [[ $ARTIFACT =~ ^[1-9][0-9]{9,12}$ && $DIGEST =~ ^[a-f0-9]{64}$ ]]
-          test "$(git -C upstream rev-parse HEAD^{tree})" = 2bc4e12ea7a74a0fefc1b0fc4a6d16b473f23d85
-          test "$(git rev-parse HEAD:.surface/dev-plugins)" = 54bbf983443b6b85c6b5d59bccb4cec517b31962
+          test "$(git -C upstream rev-parse HEAD^{tree})" = dc48e873bda9cde98ac0ce7879c1fc37b206885b
+          test "$(git rev-parse HEAD:.surface/dev-plugins)" = c8a901a798e7cab2de7f2110122d5badec5d84fd
           php ci/inventory.php
           base=repos/SurfacePHP/surface/actions
-          gh api "$base/runs/53000085652/jobs?per_page=100" | jq -e '
+          gh api "$base/runs/53064887683/jobs?per_page=100" | jq -e '
             [.jobs[]|select(.name=="sdk / linux" and .head_sha==env.SDK and .conclusion=="success")]|length==1'
           gh api "$base/artifacts/$ARTIFACT" | jq -e '
             .name=="linux-sdk" and .expired==false and .digest=="sha256:"+env.DIGEST and
-            .workflow_run.id==53000085652 and .workflow_run.head_sha==env.SDK'
+            .workflow_run.id==53064887683 and .workflow_run.head_sha==env.SDK'
           gh api "$base/artifacts/$ARTIFACT/zip" > new.zip
-          gh api "$base/artifacts/18185907577/zip" > old.zip
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18341666901/zip" > plugins.zip
+          gh api "$base/artifacts/18345794271/zip" > old.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18364392292/zip" > previous.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18371317128/zip" > plugins.zip
           echo "$DIGEST  new.zip" | sha256sum -c -
-          echo '36da441b48671d458997f8867551962fd7be9255cbed570300a834c0f376d35d  old.zip' | sha256sum -c -
-          echo '9d899524ce3da1da267e11e4bfd776c25d6091b47b0847f177ba5582b899fd1e  plugins.zip' | sha256sum -c -
+          echo 'b7fb05897cc7b5836b856ffbf9abf1eafa71007e7980aceab566275ce1d44281  old.zip' | sha256sum -c -
+          echo '052a08d681a1409f280bc3a99f3c25996951deec36c2d972b191f69b1c9d7771  previous.zip' | sha256sum -c -
+          echo '35cf9ed90540df43748d4f3906233bc9e484363a23cdd54e1bcdb7d3cf77e6a3  plugins.zip' | sha256sum -c -
       - name: Rebuild supplemental catalog and migrate offline
         run: |
           set -euo pipefail

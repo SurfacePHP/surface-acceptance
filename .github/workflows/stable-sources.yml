@@ -1,0 +1,75 @@
+name: Verify stable component branches and stage catalogs
+on:
+  push:
+    branches: [release/1.0.0]
+    paths: [.github/workflows/stable-sources.yml, ci/stable-sources.php, ci/branches.json]
+permissions:
+  contents: read
+  actions: read
+env:
+  TZ: UTC
+  SDK_SHA: 4bef04b73a96b50521b658f8486b88a27998798d
+  SDK_TREE: dc48e873bda9cde98ac0ce7879c1fc37b206885b
+jobs:
+  sources:
+    if: github.repository_id == '1519477048'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SurfacePHP/surface
+          ref: ${{ env.SDK_SHA }}
+          path: upstream
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          extensions: zip, mbstring
+          coverage: none
+      - name: Verify all 55 public release branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git -C upstream rev-parse HEAD^{tree})" = "$SDK_TREE"
+          test "$(git rev-parse HEAD:.surface/dev-plugins)" = c8a901a798e7cab2de7f2110122d5badec5d84fd
+          php ci/inventory.php
+          php ci/stable-sources.php
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18371317128/zip" > supplemental.zip
+          echo '35cf9ed90540df43748d4f3906233bc9e484363a23cdd54e1bcdb7d3cf77e6a3  supplemental.zip' | sha256sum -c -
+      - name: Replay the catalog packages and verify final ZIPs
+        run: |
+          set -euo pipefail
+          unzip -p supplemental.zip extra.tar | tar -xf -
+          php -d date.timezone=UTC upstream/scripts/package-catalog.php main/catalog --dev-client upstream/tools/local-dev-client
+          php -d date.timezone=UTC upstream/scripts/package-catalog.php rebuilt --additional .surface/v1/private/components.json --cache extra/catalog/native
+          diff -qr extra/catalog rebuilt
+          echo '29474d453427030d4b4718bf3eddb3135d1e0c19439abc699741448e969831a8  main/catalog/catalog.json' | sha256sum -c -
+          echo '2288211db49a83ab6d56814381bc586e69f41ae1db18be4a2c187ee5971df701  extra/catalog/catalog.json' | sha256sum -c -
+          php ci/stable-sources.php --packages
+          php upstream/scripts/source-policy.php main/catalog/packages/*.zip extra/catalog/packages/*.zip
+          for part in main extra; do
+            file="$PWD/SurfacePHP-catalog-$part-1.0.0.zip"
+            (cd "$part" && find catalog -type f | LC_ALL=C sort | zip -X -q "$file" -@)
+            unzip -tq "$file"
+            unzip -q "$file" -d "replay-$part"
+            diff -qr "$part/catalog" "replay-$part/catalog"
+            sha256sum "$file"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          archive: false
+          path: SurfacePHP-catalog-main-1.0.0.zip
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          archive: false
+          path: SurfacePHP-catalog-extra-1.0.0.zip
+          if-no-files-found: error
+          retention-days: 30
