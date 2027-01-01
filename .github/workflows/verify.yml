@@ -40,6 +40,7 @@ jobs:
           git merge-base --is-ancestor "$REVISION" HEAD
           git diff --exit-code "$REVISION" HEAD -- .surface ci .github/workflows/installed.yml baseline.json sources.json
           php evidence/verify.php
+          bash ci/confirm-distribution.sh
           sha256sum verified.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
