@@ -1,0 +1,20 @@
+name: Verify public 1.0.0 downloads
+on:
+  push:
+    branches: [release/1.0.0]
+    paths: [.github/workflows/public-downloads.yml, ci/public-downloads.sh]
+permissions:
+  contents: read
+jobs:
+  public:
+    if: github.repository_id == '1519477048'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Read the published manifests and verify all 92 assets without a token
+        run: |
+          bash -n ci/public-downloads.sh
+          bash ci/public-downloads.sh
