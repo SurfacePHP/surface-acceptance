@@ -1,0 +1,59 @@
+name: Assemble stable supplemental catalog
+on:
+  push:
+    branches: [release/1.0.0]
+    paths: [.github/workflows/stable-catalog.yml]
+permissions:
+  contents: read
+  actions: read
+env:
+  TZ: UTC
+  NATIVE_RUN: '53065150964'
+  NATIVE_SHA: 365b0283b580642346a43c132685a3c9cfc9998a
+  SDK_SHA: 4bef04b73a96b50521b658f8486b88a27998798d
+  SDK_TREE: dc48e873bda9cde98ac0ce7879c1fc37b206885b
+jobs:
+  catalog:
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/release/1.0.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SurfacePHP/surface
+          ref: ${{ env.SDK_SHA }}
+          path: upstream
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          extensions: zip, mbstring
+          coverage: none
+      - name: Fetch verified library producers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ci/native-inputs.sh
+      - name: Compare source and native catalogs and inspect archives
+        run: |
+          set -euo pipefail
+          php ci/inventory.php
+          php ci/permissions.php
+          php -d date.timezone=UTC upstream/scripts/package-catalog.php source --additional .surface/v1/private/components.json
+          echo 'af78be7326b25091b0bd4c2b0f0b0268b627eb2104faeca6a7a7f411d840d078  source/catalog.json' | sha256sum -c -
+          php -d date.timezone=UTC upstream/scripts/package-catalog.php extra/catalog --additional .surface/v1/private/components.json --cache native
+          diff -qr source/packages extra/catalog/packages
+          php upstream/scripts/source-policy.php extra/catalog/packages/*.zip
+          jq -e '(.packages|length)==16 and all(.packages[]; .version=="1.0.0") and ([.packages[].native[]]|length)==20' extra/catalog/catalog.json
+          jq -r '.packages|to_entries[]|[.key,.value.sha256]|@tsv' extra/catalog/catalog.json
+          sha256sum extra/catalog/catalog.json
+          tar -cf extra.tar extra
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: stable-catalog-${{ github.sha }}
+          path: extra.tar
+          if-no-files-found: error
+          retention-days: 30
