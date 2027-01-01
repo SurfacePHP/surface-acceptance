@@ -15,7 +15,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/ci/rc/1.0.0-rc.7'
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/release/1.0.0'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:

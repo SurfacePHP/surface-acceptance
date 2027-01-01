@@ -11,14 +11,14 @@ echo '../release' > "$extra/public-location.txt"
 (cd "$kit" && sha256sum SHA256SUMS && cat SHA256SUMS) > "$extra/public.sha256"
 php "$root/ci/kit.php" "$extra" "$out/kit"
 export SURFACE_V1_PUBLIC="$kit" SURFACE_V1_HOME="$HOME/Test installation"
-cd "$RUNNER_TEMP/replay/SurfacePHP-plugins-1.0.0-rc.7-linux-x64"
+cd "$RUNNER_TEMP/replay/SurfacePHP-plugins-1.0.0-linux-x64"
 sed -n '/^```sh$/,/^```$/p' START-HERE.md | sed '1d;$d' > "$HOME/storage.sh"
 grep -F 'mv Project "Project offline"' "$HOME/storage.sh"
 sh "$HOME/storage.sh" | tee "$HOME/storage.log"
 test "$(grep -c '^surfacephp/' "$HOME/storage.log")" = 101
 test "$(grep -oE '(Write|Retry|Read|Cleanup) verified' "$HOME/storage.log" | cut -d' ' -f1 | paste -sd,)" = Write,Retry,Read,Cleanup
 test ! -e "$SURFACE_V1_HOME/sdk/integration-commit"
-test "$(cat "$SURFACE_V1_HOME/sdk/sdk-version")" = 1.0.0-rc.7
+test "$(cat "$SURFACE_V1_HOME/sdk/sdk-version")" = 1.0.0
 for mode in combined sqlite; do
   args=()
   selected=100

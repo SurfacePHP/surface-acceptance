@@ -1,0 +1,59 @@
+name: Inspect the public download archives
+on:
+  push:
+    branches: [release/1.0.0]
+    paths: [.github/workflows/stable-archives.yml, ci/catalog.php]
+permissions:
+  contents: read
+  actions: read
+env:
+  TZ: UTC
+  NATIVE_RUN: '53065150964'
+  NATIVE_SHA: 365b0283b580642346a43c132685a3c9cfc9998a
+  SDK_SHA: 4bef04b73a96b50521b658f8486b88a27998798d
+  SDK_TREE: dc48e873bda9cde98ac0ce7879c1fc37b206885b
+jobs:
+  archives:
+    if: github.repository_id == '1519477048' && github.ref == 'refs/heads/release/1.0.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SurfacePHP/surface
+          ref: ${{ env.SDK_SHA }}
+          path: upstream
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          coverage: none
+          extensions: zip, mbstring
+      - name: Retrieve both raw downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash ci/native-inputs.sh
+          base="repos/$GITHUB_REPOSITORY/actions/artifacts"
+          gh api --allow-escape-sequences "$base/18371676759/zip" > main.zip
+          gh api --allow-escape-sequences "$base/18371946071/zip" > extra.zip
+          sha256sum main.zip extra.zip
+          echo '473b2aaf89b5bf03f764c248db54fbffdfe9cc9d9306407cdfae939eb6204cdb  main.zip' | sha256sum -c -
+          echo '94c9ed3c6f6ba51643d58857100d284a71e4d4ed1774777da6dc02ed582dcbbc  extra.zip' | sha256sum -c -
+      - name: Check archive contents against the catalog producer and Store baseline
+        run: |
+          set -euo pipefail
+          php ci/inventory.php
+          git ls-files -z -- '*.sh' | xargs -0 -n 1 bash -n
+          git ls-files -z -- '*.php' | xargs -0 -n 80 php -l
+          unzip -q main.zip -d main
+          unzip -q extra.zip -d extra
+          echo '29474d453427030d4b4718bf3eddb3135d1e0c19439abc699741448e969831a8  main/catalog/catalog.json' | sha256sum -c -
+          php ci/stable-sources.php --packages
+          php ci/catalog.php --compare-archives
+          test ! -f extra/versions.json

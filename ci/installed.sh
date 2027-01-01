@@ -7,7 +7,7 @@ if [[ $# == 0 ]]; then
       /usr/sbin/ip link set lo up
       exec /usr/bin/setpriv --reuid="$1" --regid="$2" --init-groups --bounding-set=-all \
         --inh-caps=-all --ambient-caps=-all --no-new-privs -- /usr/bin/env -i "${@:3}"
-    ' suite "$UID" "$(id -g)" "PATH=$PATH" "HOME=$RUNNER_TEMP/home" LANG=C.UTF-8 TZ=UTC V1_RC=7 \
+    ' suite "$UID" "$(id -g)" "PATH=$PATH" "HOME=$RUNNER_TEMP/home" LANG=C.UTF-8 TZ=UTC V1_RC=stable \
       "SDK_SHA=$SDK_SHA" "SUITE=$SUITE" "CATALOG=$CATALOG" "RUNNER_TEMP=$RUNNER_TEMP" \
       "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}" \
       "ANDROID_HOME=$ANDROID_HOME" "ANDROID_SDK_ROOT=$ANDROID_HOME" "JAVA_HOME=$JAVA_HOME_17_X64" \
@@ -67,7 +67,7 @@ sh "$kit/install.sh" --from "$kit"
 export SURFACE_SDK="$SURFACE_INSTALL_DIR/surface"
 cli=$SURFACE_SDK
 test ! -e "$SURFACE_INSTALL_DIR/integration-commit"
-test "$("$cli" --version)" = 'SurfacePHP 1.0.0-rc.7'
+test "$("$cli" --version)" = 'SurfacePHP 1.0.0'
 "$cli" plugin list > "$HOME/public"
 test "$(grep -c '^surfacephp/' "$HOME/public")" = 85
 export SURFACE_PLUGIN_CATALOG="$catalog" SURFACE_PLUGIN_CATALOG_SHA256="$CATALOG"
@@ -105,7 +105,7 @@ case "$SUITE" in
 esac
 php "$driver/acceptance.php" "$cli" "$catalog" "$out/$SUITE" "${args[@]}"
 jq -e --argjson expected "$expected" '
-  .version=="1.0.0-rc.7" and .channel=="prerelease" and .revision==env.SDK_SHA and .distributable==false and .catalog==env.CATALOG and
+  .version=="1.0.0" and .channel=="stable" and .revision==env.SDK_SHA and .distributable==false and .catalog==env.CATALOG and
   .counts.PASS==$expected and all(.cases[]; .status=="N/A" or (.status=="PASS" and .observations>0))
 ' "$out/$SUITE/results.json"
 unset SURFACE_PLUGIN_CATALOG SURFACE_PLUGIN_CATALOG_SHA256

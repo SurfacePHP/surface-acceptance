@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 require 'scripts/rc-kit.php';
-$base = 'SurfacePHP-plugins-1.0.0-rc.7-linux-x64';
+$base = 'SurfacePHP-plugins-1.0.0-linux-x64';
 $entries = iterator_to_array(filesIn($argv[1]));
 $rate = new RcStream();
 $hashes = rcKitHashes($entries, $rate);
