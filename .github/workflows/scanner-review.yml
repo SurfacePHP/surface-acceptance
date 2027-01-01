@@ -1,0 +1,39 @@
+name: Review the first Go scanner timeout
+on:
+  push:
+    branches: [release/1.0.0]
+    paths: [.github/workflows/scanner-review.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.repository_id == '1519477048'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Retrieve the failed emulator observations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          base=repos/SurfacePHP/surface/actions
+          gh api "$base/jobs/164336285468" | jq -e '.run_id==53064903346 and .run_attempt==1 and .conclusion=="failure"'
+          gh api --allow-escape-sequences "$base/artifacts/18373103299/zip" > observations.zip
+          echo 'bc377426a07aee40dc96430aae8446fa17857bd6231d98c2649ef2c00deb5c1c  observations.zip' | sha256sum -c -
+      - name: Compare scanner screens and OCR modes without printing credentials
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+          for name in scanner-button scanner-open; do
+            file=$(unzip -Z1 observations.zip | grep -E "(^|/)go-api-test/$name.png$")
+            unzip -p observations.zip "$file" > "$name.png"
+            sha256sum "$name.png"
+            for mode in 11 6 3; do
+              echo "$name mode $mode"
+              tesseract "$name.png" stdout -l eng --psm "$mode" tsv |
+                awk -F '\t' 'tolower($12) ~ /^(scan|qr|code|cancel|enter|server|manually|camera|opening|permission|denied|unavailable|failed|error|settings|surface|go|back|allow|try|again)$/ {print $12,$7,$8,$9,$10,$11}'
+            done
+          done
