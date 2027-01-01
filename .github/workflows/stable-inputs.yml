@@ -1,0 +1,56 @@
+name: Prepare 1.0.0 component pins
+on:
+  push:
+    branches: [ci/prepare-stable-1.0.0]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  metadata:
+    if: github.repository_id == '1519477048'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SurfacePHP/surface
+          ref: 1ca4312a69437faea96267d8e4ee6148bde33ff9
+          path: upstream
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          extensions: zip, mbstring
+          coverage: none
+      - name: Resolve pins and inspect both catalogs
+        env:
+          COMPOSER_DISABLE_NETWORK: '1'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:.surface/dev-plugins)" = 54bbf983443b6b85c6b5d59bccb4cec517b31962
+          test "$(git -C upstream rev-parse HEAD^{tree})" = 2bc4e12ea7a74a0fefc1b0fc4a6d16b473f23d85
+          sed -Ei 's/"1\.0\.0-rc\.[127]"/"1.0.0"/g' upstream/scripts/component-versions.json upstream/packages/versions.json .surface/v1/private/components.json
+          sed -Ei 's/1\.0\.0-rc\.[12]\b/1.0.0/g' upstream/plugins/*/README.md upstream/packages/*/README.md .surface/dev-plugins/*/README.md
+          php upstream/scripts/component-versions.php --additional .surface/v1/private/components.json --write
+          composer --working-dir=upstream/apps/surface-go update --no-install --no-plugins --no-scripts --no-interaction --no-audit
+          php upstream/scripts/component-versions.php --additional .surface/v1/private/components.json
+          jq -e '(.packages|length)==33 and all(.packages[]; .version=="1.0.0" and .dist.type=="path")' upstream/apps/surface-go/composer.lock
+          git -C upstream add -u
+          git add -u .surface/dev-plugins .surface/v1/private/components.json
+          for dir in upstream .; do
+            git -C "$dir" diff --cached --check
+            git -C "$dir" write-tree
+            echo "BEGIN $dir"
+            git -C "$dir" diff --cached --no-color | base64 -w 4000
+            echo "END $dir"
+          done
+          php -d date.timezone=UTC upstream/scripts/package-catalog.php catalog --dev-client upstream/tools/local-dev-client
+          php -d date.timezone=UTC upstream/scripts/package-catalog.php supplemental --additional .surface/v1/private/components.json
+          php upstream/scripts/source-policy.php catalog/packages/*.zip supplemental/packages/*.zip
+          jq -e '(.packages|length)==85 and all(.packages[]; .version=="1.0.0")' catalog/catalog.json
+          jq -e '(.packages|length)==16 and all(.packages[]; .version=="1.0.0")' supplemental/catalog.json
+          sha256sum catalog/catalog.json supplemental/catalog.json
