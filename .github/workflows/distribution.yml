@@ -1,0 +1,64 @@
+name: Check 1.0.0 release index, installer and launcher downloads
+on:
+  push:
+    branches: [release/1.0.0]
+    paths: [.github/workflows/distribution.yml, ci/distribution.sh]
+permissions:
+  actions: read
+  contents: read
+env:
+  SDK_SHA: 4bef04b73a96b50521b658f8486b88a27998798d
+  TZ: UTC
+jobs:
+  distribution:
+    if: github.repository_id == '1519477048'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SurfacePHP/surface
+          ref: ${{ env.SDK_SHA }}
+          path: upstream
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          extensions: zip, mbstring, dom
+          coverage: none
+      - name: Fetch exactly the four public SDK artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git -C upstream rev-parse HEAD^{tree})" = dc48e873bda9cde98ac0ce7879c1fc37b206885b
+          base=repos/SurfacePHP/surface/actions
+          gh api "$base/runs/53064887683" | jq -e '.head_sha==env.SDK_SHA and .conclusion=="success" and .path==".github/workflows/rc.yml"'
+          gh api "$base/runs/53064887683/artifacts?per_page=100" > artifacts.json
+          while read -r id name digest; do
+            jq -e --arg name "$name" --argjson id "$id" --arg digest "sha256:$digest" '
+              [.artifacts[]|select(.name==$name and .id==$id and .expired==false and
+                .workflow_run.head_sha==env.SDK_SHA and .digest==$digest)]|length==1' artifacts.json
+            gh api --allow-escape-sequences "$base/artifacts/$id/zip" > "$name.zip"
+            echo "$digest  $name.zip" | sha256sum -c -
+          done <<'FILES'
+          18373826385 linux-sdk c212154c46912fe8120774b0f8c836537f1511e9d501fd917a7e71bc5d2a74e5
+          18373800723 windows-sdk 8584bfcd9d3cee0404ffc4f381b2d99d177a79b4e1e199cb09533facf7dccc0f
+          18372508987 macos-native-smoke 558d7ce07e9d3676587e58bffd1e9c788a16bbb94a13f0b9681a1d67317fedb2
+          18373712621 ios-native-smoke 49640fe9b3c5fb38a9ac7412da0589498a53ae2b6b4d674b4f43669c267170ab
+          FILES
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18371946071/zip" > extra.zip
+          echo '94c9ed3c6f6ba51643d58857100d284a71e4d4ed1774777da6dc02ed582dcbbc  extra.zip' | sha256sum -c -
+      - name: Verify the combined index and packages
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libplist-utils libsecret-1-0 libgtk-4-1 libwebkitgtk-6.0-4 libasound2t64 \
+            libzip4t64 libonig5 libsodium23 libcurl4t64 libicu74
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
+          bash -n ci/distribution.sh
+          bash ci/distribution.sh
