@@ -1,0 +1,55 @@
+name: Reproduce Studio from the SDK overlay
+on:
+  push:
+    branches: [release/1.0.0]
+    paths: [.github/workflows/stable-studio.yml]
+permissions:
+  contents: read
+jobs:
+  studio:
+    if: github.repository_id == '1519477048'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SurfacePHP/surface
+          ref: 4bef04b73a96b50521b658f8486b88a27998798d
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SurfacePHP/studio
+          ref: 2bd736a4592c1457e436dca802fcd4f9425cc446
+          path: studio
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: Apply SDK build transformations
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git -C studio rev-parse HEAD)" = "$(cat scripts/studio-revision)"
+          git -C studio apply ../scripts/studio-formats.patch
+          php -r '
+            require "scripts/cli.php";
+            require "scripts/studio-catalog.php";
+            require "scripts/studio-build.php";
+            require "scripts/rc-delivery.php";
+            foreach (["src/Release.php","src/Workspace.php","templates/surface-build.yml"] as $key) {
+              $file="studio/$key";
+              $text=file_get_contents($file);
+              $text=$key==="src/Release.php" ? studioCatalogWorker($text) : studioBuildSource($key,$text);
+              if ($key==="templates/surface-build.yml") {
+                $text=str_replace(RC_STUDIO_URL."0.6.0",RC_STUDIO_URL."1.0.0",$text);
+                rcStudioTemplate($text,"1.0.0");
+              }
+              file_put_contents($file,$text);
+            }'
+          git -C studio add -u
+          git -C studio diff --cached --check
+          git -C studio write-tree
+          echo 'BEGIN Studio'
+          git -C studio diff --cached --no-color | base64 -w 4000
+          echo 'END Studio'
